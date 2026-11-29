@@ -530,6 +530,23 @@ describe('one save with a 300 ms PUT', () => {
       expect(toasts).toHaveBeenCalledWith('error', expect.stringContaining('Concurrent annotation changes refreshed'));
     });
 
+    it('a priority conflict adopts server text when the open editor is unchanged', async () => {
+      label(ids[0]).dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, detail: 2 }));
+      const editor = label(ids[0]).querySelector('textarea');
+      expect(editor?.value).toBe(stored.get(ids[0]).content);
+      const theirs = { ...stored.get(ids[0]), content: 'Theirs', etag: 'e-theirs' };
+      stored.set(ids[0], theirs);
+      adapter.updateAnnotation.mockRejectedValueOnce(conflict(theirs));
+
+      await options.helpers.updateAnnotationPriority(0, ids[0], 'red');
+
+      expect(local(ids[0])).toMatchObject({ content: 'Theirs', etag: 'e-theirs' });
+      expect(label(ids[0]).textContent).toContain('Theirs');
+      expect(toasts).toHaveBeenCalledWith('error', expect.stringContaining('Someone else changed this comment'));
+      const actions = [...document.querySelectorAll('.alert button')].map(button => button.textContent);
+      expect(actions, 'an unchanged editor must not offer "Use my text"').not.toContain('Use my text');
+    });
+
     it('a conflict shows the other reviewer\'s text and keeps mine behind "Use my text"', async () => {
       const theirs = { ...stored.get(ids[0]), content: 'Theirs', etag: 'e-theirs' };
       stored.set(ids[0], theirs);
