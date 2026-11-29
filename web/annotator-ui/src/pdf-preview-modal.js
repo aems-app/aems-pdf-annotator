@@ -1790,7 +1790,8 @@
         return annotationContentSaves.has(`${currentHistoryEpoch()}:${annotationWriteIdentity(identifier)}`);
     }
 
-    function annotationDraftContent(identifier, fallback) {
+    // Every open editor of one comment, the focused one first.
+    function findAnnotationDraftEditors(identifier) {
         const editors = [...document.querySelectorAll('.inline-annotation-editor, .auto-resize-textarea')].filter((editor) => {
             const owner = editor.closest('.annotation-marker, .list-group-item');
             return owner && historyIdentityMatches({
@@ -1798,7 +1799,12 @@
                 xref: owner.dataset.annotationXref,
             }, { identifier });
         });
-        return (editors.find((editor) => editor === document.activeElement) || editors[0])?.value ?? fallback;
+        const focused = editors.filter((editor) => editor === document.activeElement);
+        return [...focused, ...editors.filter((editor) => editor !== document.activeElement)];
+    }
+
+    function annotationDraftContent(identifier, fallback) {
+        return findAnnotationDraftEditors(identifier)[0]?.value ?? fallback;
     }
 
     function retainMissingAnnotationDraft(identifier, content, epoch) {
@@ -1966,9 +1972,15 @@
     function showAnnotationConflict(annotationId, error, epoch, mine) {
         // A teacher may have kept typing after pressing Save. Capture before a
         // refresh replaces the editors, and keep this exact draft in the notice.
-        const draft = annotationDraftContent(annotationId, mine?.content);
-        if (typeof draft === 'string') {
-            mine = { ...mine, content: draft };
+        // "Unchanged" means equal to the last text the server confirmed: after a failed
+        // save the local content, and an editor rebuilt from it, hold the unsaved draft.
+        // The sidebar and the marker can both be open; any one of them may hold the draft.
+        const editors = findAnnotationDraftEditors(annotationId);
+        if (editors.length) {
+            const confirmed = findLocalAnnotation(annotationId)?._originalContent;
+            const draftEditor = editors.find((editor) => editor.value.trim()
+                !== String(confirmed ?? editor.defaultValue).trim());
+            mine = draftEditor ? { ...mine, content: draftEditor.value } : null;
         }
         dropAnnotationHistory(annotationId);
         if (error.current) {
@@ -3489,7 +3501,7 @@
 
         const textarea = document.createElement('textarea');
         textarea.className = 'inline-annotation-editor';
-        textarea.value = fullText;
+        textarea.defaultValue = fullText;
         textarea.placeholder = t('Type your comment...');
         textarea.style.cssText = `
             width: 100%;
@@ -5361,11 +5373,13 @@
         const updateData = { [spec.field]: operation[isRedo ? spec.newKey : spec.oldKey] };
         const current = findLocalAnnotation(apiIdentifier);
         const recorded = operation[isRedo ? spec.oldKey : spec.newKey];
+        // Compare with the last confirmed server text: a later failed save leaves its draft in content.
         const displayed = operation.type === 'edit'
-            ? current?.content : current && deriveAnnotationPriority(current);
-        const recordedContent = operation[isRedo ? 'oldContent' : 'newContent'];
+            ? current?._originalContent ?? current?.content : current && deriveAnnotationPriority(current);
+        // Priority history records server text. The local content may hold an unsaved draft.
+        const recordedContent = operation.type === 'priority' ? operation[isRedo ? 'oldContent' : 'newContent'] : undefined;
         if (current && (displayed !== recorded
-            || recordedContent !== undefined && current.content !== recordedContent)) {
+            || recordedContent !== undefined && (current._originalContent ?? current.content) !== recordedContent)) {
             showAnnotationConflict(apiIdentifier, { current }, currentHistoryEpoch(), null);
             return HISTORY_DROPPED;
         }
@@ -5388,7 +5402,10 @@
                 if (annotationsData[responsePageIdx]) {
                     const annIdx = findAnnotationIndex(responsePageIdx, operation.identifier || operation.requestId);
                     if (annIdx >= 0) {
-                        const updatedAnn = enhanceAnnotationEntry(data.annotation);
+                        // The answer is the confirmed text: later history steps compare against it.
+                        const confirmed = typeof data.annotation.content === 'string'
+                            ? { _originalContent: data.annotation.content } : {};
+                        const updatedAnn = enhanceAnnotationEntry({ ...data.annotation, ...confirmed });
                         annotationsData[responsePageIdx][annIdx] = updatedAnn;
                     }
                 }

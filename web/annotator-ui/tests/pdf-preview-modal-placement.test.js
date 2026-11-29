@@ -656,6 +656,69 @@ describe('pdf-preview-modal placement helpers', () => {
     h.handle.destroy();
   });
 
+  it.each([
+    ['network error', new TypeError('Failed to fetch')],
+    ['HTTP 503', Object.assign(new Error('Service unavailable'), { status: 503 })],
+  ])('Ctrl+Z after a failed text save (%s) undoes priority against the confirmed version', async (_failure, error) => {
+    const h = await createSplitOwnershipHarness({ source: 'HUMAN' });
+    try {
+      h.controller.beginEdit(0, 'owned-comment', 'ann-0-owned-comment');
+      const textarea = document.getElementById('edit-annotation-text-owned-comment');
+      textarea.value = 'Unsaved feedback';
+      h.updateAnnotation.mockImplementationOnce(async (_assignment, _submission, _id, body) => {
+        const result = h.persistUpdate(body);
+        return { ...result, annotation: { ...result.annotation, etag: 'confirmed-priority' } };
+      });
+      await h.options.helpers.updateAnnotationPriority(0, 'owned-comment', 'red');
+      h.updateAnnotation.mockRejectedValueOnce(error);
+      await h.controller.saveAnnotationEdit('owned-comment');
+      expect(h.updateAnnotation.mock.calls[1][3]).toEqual({ content: 'Unsaved feedback' });
+      expect(h.updateAnnotation.mock.calls[1][4]).toMatchObject({ ifMatch: 'confirmed-priority' });
+
+      h.dispatchUndo();
+
+      expect(h.updateAnnotation, 'priority undo must use the last confirmed version after a failed text save')
+        .toHaveBeenLastCalledWith('assignment-1', 'submission-1', 'owned-comment', { color: 'amber' },
+          expect.objectContaining({ ifMatch: 'confirmed-priority' }));
+      await vi.waitFor(() => expect(persistedEntry(h)).toMatchObject({ color: 'amber', content: 'Teacher feedback' }));
+    } finally {
+      h.handle.destroy();
+    }
+  });
+
+  it.each([
+    ['network error', new TypeError('Failed to fetch')],
+    ['HTTP 503', Object.assign(new Error('Service unavailable'), { status: 503 })],
+  ])('Ctrl+Z after a later failed text save (%s) undoes the text edit against the confirmed version', async (_failure, error) => {
+    const h = await createSplitOwnershipHarness();
+    try {
+      h.controller.beginEdit(0, 'owned-comment', 'ann-0-owned-comment');
+      document.getElementById('edit-annotation-text-owned-comment').value = 'Edited feedback';
+      h.updateAnnotation.mockImplementationOnce(async (_assignment, _submission, _id, body) => {
+        const result = h.persistUpdate(body);
+        return { ...result, annotation: { ...result.annotation, etag: 'confirmed-edit' } };
+      });
+      await h.controller.saveAnnotationEdit('owned-comment');
+      expect(persistedEntry(h).content).toBe('Edited feedback');
+
+      h.controller.beginEdit(0, 'owned-comment', 'ann-0-owned-comment');
+      document.getElementById('edit-annotation-text-owned-comment').value = 'Unsaved feedback';
+      h.updateAnnotation.mockRejectedValueOnce(error);
+      await h.controller.saveAnnotationEdit('owned-comment');
+      expect(h.updateAnnotation.mock.calls[1][3]).toEqual({ content: 'Unsaved feedback' });
+
+      h.dispatchUndo();
+
+      await vi.waitFor(() => expect(h.updateAnnotation, 'text undo must use the last confirmed version after a failed text save')
+        .toHaveBeenCalledTimes(3));
+      expect(h.updateAnnotation).toHaveBeenLastCalledWith('assignment-1', 'submission-1', 'owned-comment',
+        { content: 'Teacher feedback', source: 'AI' }, expect.objectContaining({ ifMatch: 'confirmed-edit' }));
+      await vi.waitFor(() => expect(persistedEntry(h)).toMatchObject({ content: 'Teacher feedback' }));
+    } finally {
+      h.handle.destroy();
+    }
+  });
+
   it('Ctrl+Z restores a sidebar text edit and its source', async () => {
     const h = await createSplitOwnershipHarness();
     h.controller.beginEdit(0, 'owned-comment', 'ann-0-owned-comment');
