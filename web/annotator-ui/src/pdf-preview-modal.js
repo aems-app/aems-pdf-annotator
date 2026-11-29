@@ -1790,7 +1790,7 @@
         return annotationContentSaves.has(`${currentHistoryEpoch()}:${annotationWriteIdentity(identifier)}`);
     }
 
-    function annotationDraftContent(identifier, fallback) {
+    function findAnnotationDraftEditor(identifier) {
         const editors = [...document.querySelectorAll('.inline-annotation-editor, .auto-resize-textarea')].filter((editor) => {
             const owner = editor.closest('.annotation-marker, .list-group-item');
             return owner && historyIdentityMatches({
@@ -1798,7 +1798,11 @@
                 xref: owner.dataset.annotationXref,
             }, { identifier });
         });
-        return (editors.find((editor) => editor === document.activeElement) || editors[0])?.value ?? fallback;
+        return editors.find((editor) => editor === document.activeElement) || editors[0];
+    }
+
+    function annotationDraftContent(identifier, fallback) {
+        return findAnnotationDraftEditor(identifier)?.value ?? fallback;
     }
 
     function retainMissingAnnotationDraft(identifier, content, epoch) {
@@ -1966,9 +1970,10 @@
     function showAnnotationConflict(annotationId, error, epoch, mine) {
         // A teacher may have kept typing after pressing Save. Capture before a
         // refresh replaces the editors, and keep this exact draft in the notice.
-        const draft = annotationDraftContent(annotationId, mine?.content);
-        if (typeof draft === 'string') {
-            mine = { ...mine, content: draft };
+        const editor = findAnnotationDraftEditor(annotationId);
+        if (editor) {
+            mine = editor.value.trim() === editor.defaultValue.trim()
+                ? null : { ...mine, content: editor.value };
         }
         dropAnnotationHistory(annotationId);
         if (error.current) {
@@ -3489,7 +3494,7 @@
 
         const textarea = document.createElement('textarea');
         textarea.className = 'inline-annotation-editor';
-        textarea.value = fullText;
+        textarea.defaultValue = fullText;
         textarea.placeholder = t('Type your comment...');
         textarea.style.cssText = `
             width: 100%;
@@ -5363,9 +5368,10 @@
         const recorded = operation[isRedo ? spec.oldKey : spec.newKey];
         const displayed = operation.type === 'edit'
             ? current?.content : current && deriveAnnotationPriority(current);
-        const recordedContent = operation[isRedo ? 'oldContent' : 'newContent'];
+        // Priority history records server text. The local content may hold an unsaved draft.
+        const recordedContent = operation.type === 'priority' ? operation[isRedo ? 'oldContent' : 'newContent'] : undefined;
         if (current && (displayed !== recorded
-            || recordedContent !== undefined && current.content !== recordedContent)) {
+            || recordedContent !== undefined && (current._originalContent ?? current.content) !== recordedContent)) {
             showAnnotationConflict(apiIdentifier, { current }, currentHistoryEpoch(), null);
             return HISTORY_DROPPED;
         }
