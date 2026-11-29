@@ -547,6 +547,27 @@ describe('one save with a 300 ms PUT', () => {
       expect(actions, 'an unchanged editor must not offer "Use my text"').not.toContain('Use my text');
     });
 
+    it('a priority conflict keeps a draft that a failed save left in an editor rebuilt from it', async () => {
+      local(ids[0])._originalContent = stored.get(ids[0]).content;
+      edit(ids[0], 'Draft after refusal');
+      adapter.updateAnnotation.mockRejectedValueOnce(new Error('Connection lost'));
+      click(button(ids[0])); await vi.advanceTimersByTimeAsync(800);
+      // Opening another comment and coming back rebuilds this editor from the retained draft.
+      controller.beginEdit(0, ids[1]);
+      controller.beginEdit(0, ids[0]);
+      expect(sidebar(ids[0])?.value).toBe('Draft after refusal');
+      const theirs = { ...stored.get(ids[0]), content: 'Theirs', etag: 'e-theirs' };
+      stored.set(ids[0], theirs);
+      adapter.updateAnnotation.mockRejectedValueOnce(conflict(theirs));
+
+      await options.helpers.updateAnnotationPriority(0, ids[0], 'red');
+
+      const toast = [...document.querySelectorAll('.alert')].find(el => el.textContent.includes('Someone else changed this comment'));
+      expect(toast?.textContent, 'the unsaved draft must stay in the conflict notice').toContain('Draft after refusal');
+      const actions = [...toast.querySelectorAll('button')].map(b => b.textContent);
+      expect(actions, 'a rebuilt editor holding an unsaved draft must offer "Use my text"').toContain('Use my text');
+    });
+
     it('a conflict shows the other reviewer\'s text and keeps mine behind "Use my text"', async () => {
       const theirs = { ...stored.get(ids[0]), content: 'Theirs', etag: 'e-theirs' };
       stored.set(ids[0], theirs);
