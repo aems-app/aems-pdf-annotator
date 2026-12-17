@@ -231,7 +231,7 @@ window.PdfPreviewModalOverlayRenderer = window.PdfPreviewModalOverlayRenderer ||
 
             overlay.style.pointerEvents = 'auto';
 
-            pageAnnotations.forEach(function (ann) {
+            pageAnnotations.forEach(function (ann, index) {
                 // Skip drawing and textbox annotations from marker rendering
                 if (isMarkupType(ann.type)) {
                     return;
@@ -423,6 +423,13 @@ window.PdfPreviewModalOverlayRenderer = window.PdfPreviewModalOverlayRenderer ||
                 // Label with comment preview
                 var label = document.createElement('div');
                 label.className = 'annotation-label';
+                if (_capabilities.annotationCrud !== false) {
+                    label.id = 'pdf-annotation-label-' + pageIdx + '-' + index;
+                    marker.classList.add('annotation-marker-reveal-label');
+                    marker.tabIndex = 0;
+                    marker.setAttribute('role', 'group');
+                    marker.setAttribute('aria-labelledby', label.id);
+                }
                 var labelColor = 'white';
                 var leftBarColor = 'rgba(' + r + ', ' + g + ', ' + b + ', 1)';
                 var numberColor = 'rgba(' + r + ', ' + g + ', ' + b + ', 0.62)';
