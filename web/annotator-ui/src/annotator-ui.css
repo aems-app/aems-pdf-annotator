@@ -150,6 +150,11 @@
     contain: layout style;
 }
 
+/* Hidden labels keep their layout box for collision-aware positioning. */
+.annotation-marker-reveal-label:not(:hover, :focus-within, .annotation-marker-selected) > .annotation-label:not(.label-editing) {
+    visibility: hidden;
+}
+
 .annotation-marker-icon {
     position: absolute;
     top: -7px;
