@@ -2031,7 +2031,7 @@
 
         /**
          * Build dotted initial(s) for one token.
-         * Handles hyphenated tokens such as "Eva-Karin" -> "E-K.".
+         * Handles hyphenated tokens such as "Test-Sample" -> "T-S.".
          *
          * @param {string} token - Name token
          * @returns {string} Initials for the token
@@ -2055,13 +2055,13 @@
          * Role labels in parentheses are intentionally removed.
          *
          * Modes:
-         * - full: "Anna Maria Lindstrom" -> "Anna Maria L."
-         * - reduced: "Anna Maria Lindstrom" -> "A.M.L."
+         * - full: "Test Example" -> "Test E."
+         * - reduced: "Test Example" -> "T.E."
          *
          * @example
-         * formatDisplayName("Artem Kulachenko (Instructor)", "full") // "Artem K."
-         * formatDisplayName("Artem Kulachenko (Instructor)", "reduced") // "A.K."
-         * formatDisplayName("Eva-Karin Lindstrom", "reduced") // "E-K.L."
+         * formatDisplayName("Test Example", "full") // "Test E."
+         * formatDisplayName("Test Example", "reduced") // "T.E."
+         * formatDisplayName("Test-Name Example", "reduced") // "T-N.E."
          *
          * @param {string} fullName - Full name, optionally with role in parentheses
          * @param {string} [mode] - Display mode ("full" or "reduced")
@@ -21364,7 +21364,7 @@
             if (!gradedContainer) return;
 
             // Outside the markup tool a teacher text box is dragged like any other comment
-            // (Luca 2026-11-08). A box being edited keeps its caret; markup mode keeps its
+            // (instructor feedback, 2026-11-08). A box being edited keeps its caret; markup mode keeps its
             // select-then-drag behaviour below.
             gradedContainer.addEventListener('pointerdown', function (e) {
                 if (markupModeActive || !TextboxModule || !MarkupSelection || e.button !== 0) return;
@@ -23497,7 +23497,7 @@
             // canvas.clientWidth (layout px) and canvas.getBoundingClientRect().width
             // (post-transform px) caused the marker to settle a few pixels off the
             // drop position whenever the page wrapper carried any CSS transform,
-            // producing the "same-page drag jumps randomly" symptom Zohar reported.
+            // producing the "same-page drag jumps randomly" symptom the pilot teacher reported.
             const canvasRect = canvas.getBoundingClientRect();
             const canvasWidth = canvasRect.width || canvas.clientWidth;
             const canvasHeight = canvasRect.height || canvas.clientHeight;

@@ -12,8 +12,10 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from functools import cache, partial
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple, Type, Union
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple, Type, Union, cast
 
+# PyMuPDF exposes constants dynamically and declares Page and Point as strings
+# before defining their classes. Use code-specific ignores at affected accesses.
 try:
     from aems_pdf_annotator._fitz import fitz  # PyMuPDF
 except ImportError:
@@ -32,12 +34,20 @@ from aems_pdf_annotator.models import (
 
 logger = logging.getLogger(__name__)
 
+embed_textbox_sans: Callable[[fitz.Annot, str, Callable[[fitz.Font], int] | None], None] | None
+textbox_sans_font_xref: Callable[[fitz.Document, fitz.Font], int] | None
 try:
-    from aems_pdf_annotator._textbox_font import embed_textbox_sans, textbox_sans_font_xref
+    from aems_pdf_annotator._textbox_font import (
+        embed_textbox_sans as _embed_textbox_sans,
+        textbox_sans_font_xref as _textbox_sans_font_xref,
+    )
 except (ImportError, AttributeError):
     embed_textbox_sans = None
     textbox_sans_font_xref = None
     logger.warning("Notation painting is unavailable. Using native textbox appearances.")
+else:
+    embed_textbox_sans = _embed_textbox_sans
+    textbox_sans_font_xref = _textbox_sans_font_xref
 
 _TextboxDevice = getattr(fitz.mupdf, "FzDevice2", object)
 
@@ -60,7 +70,8 @@ def _textbox_rect_on_page(page: Any, rect: Any) -> Any:
     return fitz.Rect(left, top, left + width, top + height)
 
 
-class _TextboxInkBounds(_TextboxDevice):
+# The SWIG class is selected dynamically to support the object fallback.
+class _TextboxInkBounds(_TextboxDevice):  # type: ignore[valid-type, misc]
     """Observe every glyph the native writer emits, including clipped glyphs."""
 
     def __init__(self, local: bool = False) -> None:
@@ -184,8 +195,11 @@ def _textbox_font_size(
             padded = target + (
                 -1.0001 - left_overhang * size, -1.0001 - top_overhang * size, 1.0001, 1.0001
             )
-            return (bounds.is_empty or padded.contains(bounds)) and (
-                longest * size <= width - min(1.0, width * 0.05)
+            # PyMuPDF leaves both rectangle predicates untyped.
+            return cast(
+                bool,
+                (bounds.is_empty or padded.contains(bounds))
+                and longest * size <= width - min(1.0, width * 0.05),
             )
 
         if fits(maximum):
@@ -325,7 +339,7 @@ def _safe_set_info(annot: Any, key: str, value: str) -> None:
     if (
         key == "content"
         and any("\x18" <= char <= "\x1f" for char in value)
-        and annot.type[0] == fitz.PDF_ANNOT_FREE_TEXT
+        and annot.type[0] == fitz.PDF_ANNOT_FREE_TEXT  # type: ignore[attr-defined]
     ):
         # Single-byte PDFDocEncoding maps these controls to accent glyphs.
         # An explicit Unicode PDF string retains the original code points.
@@ -423,7 +437,7 @@ def _current_markup_rgb(annot: Any, metadata: Dict[str, Any]) -> Optional[List[i
     if recorded:
         return [int(component) for component in recorded]
     try:
-        if annot.type[0] == fitz.PDF_ANNOT_FREE_TEXT:
+        if annot.type[0] == fitz.PDF_ANNOT_FREE_TEXT:  # type: ignore[attr-defined]
             native: Any = _native_textbox_color(annot)
         else:
             native = (annot.colors or {}).get("stroke")
@@ -489,7 +503,7 @@ def _scale_note_icons(doc: Any) -> None:
         if scale <= 1.0:
             continue  # standard pages keep every note exactly as placed
         for annot in page.annots() or []:
-            if annot.type[0] != fitz.PDF_ANNOT_TEXT:
+            if annot.type[0] != fitz.PDF_ANNOT_TEXT:  # type: ignore[attr-defined]
                 continue
             rect = annot.rect
             # Scale from the note's own size, so a caller-sized note keeps its proportion.
@@ -517,7 +531,7 @@ def _keep_note_icon_centre_on_page(page: Any, annot: Any) -> None:
     annot_type = getattr(annot, "type", None)
     if not isinstance(annot_type, (tuple, list)) or not annot_type:
         return
-    if annot_type[0] != fitz.PDF_ANNOT_TEXT:
+    if annot_type[0] != fitz.PDF_ANNOT_TEXT:  # type: ignore[attr-defined]
         return
     if getattr(page, "rotation", 0):
         return
@@ -767,7 +781,7 @@ def fit_existing_textboxes(doc: Any, *, failed_xrefs: set[int] | None = None) ->
     repaired = 0
     for page in doc:
         for annot in page.annots():
-            if annot.type[0] != fitz.PDF_ANNOT_FREE_TEXT:
+            if annot.type[0] != fitz.PDF_ANNOT_FREE_TEXT:  # type: ignore[attr-defined]
                 continue
             info = annot.info or {}
             text = str(info.get("content") or "")
@@ -1113,34 +1127,34 @@ class PDFAnnotator:
                 highlight_quads = getattr(annotation, "quads", None)
                 if highlight_quads:
                     quad_rects = [fitz.Rect(q.to_rect()) for q in highlight_quads]
-                    annot = page.add_highlight_annot(quad_rects)
+                    annot = page.add_highlight_annot(quad_rects)  # type: ignore[attr-defined]
                 else:
-                    annot = page.add_highlight_annot(
+                    annot = page.add_highlight_annot(  # type: ignore[attr-defined]
                         fitz.Rect(annotation.bbox.to_rect())
                     )
                 annot.set_colors(stroke=rgb)
 
             elif annotation.kind == AnnotationType.SQUIGGLY:
                 rect = fitz.Rect(annotation.bbox.to_rect())
-                annot = page.add_squiggly_annot(rect)
+                annot = page.add_squiggly_annot(rect)  # type: ignore[attr-defined]
                 annot.set_colors(stroke=rgb)
 
             elif annotation.kind == AnnotationType.STRIKEOUT:
                 rect = fitz.Rect(annotation.bbox.to_rect())
-                annot = page.add_strikeout_annot(rect)
+                annot = page.add_strikeout_annot(rect)  # type: ignore[attr-defined]
                 annot.set_colors(stroke=rgb)
 
             elif annotation.kind == AnnotationType.UNDERLINE:
                 rect = fitz.Rect(annotation.bbox.to_rect())
-                annot = page.add_underline_annot(rect)
+                annot = page.add_underline_annot(rect)  # type: ignore[attr-defined]
                 annot.set_colors(stroke=rgb)
 
             elif annotation.kind == AnnotationType.TEXT:
-                # Text annotation (sticky note) - only needs position, not rectangle
-                position = fitz.Point(annotation.bbox.x0, annotation.bbox.y0)
+                # The sticky note needs only a position. Point is a class at runtime.
+                position = fitz.Point(annotation.bbox.x0, annotation.bbox.y0)  # type: ignore[operator]
                 # Use icon from annotation, default to "Comment" if not specified
                 icon = getattr(annotation, "icon", None) or "Comment"
-                annot = page.add_text_annot(
+                annot = page.add_text_annot(  # type: ignore[attr-defined]
                     position,  # Position of note icon
                     annotation.format_comment(),
                     icon=icon,  # Add icon parameter
@@ -1180,7 +1194,7 @@ class PDFAnnotator:
                     rgb = annotation.get_rgb_color()
 
                 # Create ink annotation (freehand drawing in PyMuPDF)
-                annot = page.add_ink_annot([converted_points])
+                annot = page.add_ink_annot([converted_points])  # type: ignore[attr-defined]
                 annot.set_colors(stroke=rgb)
                 annot.set_border(width=width)
                 annot.set_opacity(opacity)
@@ -1392,7 +1406,7 @@ class PDFAnnotator:
         converted_points = [tuple(pdf_point_to_native(point, page)) for point in points_to_store]
 
         try:
-            new_annot = page.add_ink_annot([converted_points])
+            new_annot = page.add_ink_annot([converted_points])  # type: ignore[attr-defined]
             if stroke_rgb_float:
                 new_annot.set_colors(stroke=stroke_rgb_float)
             new_annot.set_border(width=stroke_width)
@@ -1440,7 +1454,7 @@ class PDFAnnotator:
 
             new_annot.update()
             new_xref = new_annot.xref if hasattr(new_annot, "xref") else None
-            page.delete_annot(annot)
+            page.delete_annot(annot)  # type: ignore[attr-defined]
             return (True, page_index, new_xref)
         except Exception as e:
             logger.error(
@@ -1519,7 +1533,7 @@ class PDFAnnotator:
             stroke_rgb = old_colors.get("stroke") or (1.0, 0.647, 0.0)
 
         try:
-            new_annot = page.add_highlight_annot(quad_rects)
+            new_annot = page.add_highlight_annot(quad_rects)  # type: ignore[attr-defined]
             new_annot.set_colors(stroke=stroke_rgb)
 
             effective_source = new_source or metadata.get("source")
@@ -1567,7 +1581,7 @@ class PDFAnnotator:
 
             new_annot.update()
             new_xref = new_annot.xref if hasattr(new_annot, "xref") else None
-            page.delete_annot(annot)
+            page.delete_annot(annot)  # type: ignore[attr-defined]
             return (True, page_index, new_xref)
         except Exception as e:
             logger.error(
@@ -1665,7 +1679,7 @@ class PDFAnnotator:
                 new_annot.update()
             new_xref = new_annot.xref if hasattr(new_annot, "xref") else None
             if not in_place:
-                page.delete_annot(annot)
+                page.delete_annot(annot)  # type: ignore[attr-defined]
             return (True, page_index, new_xref)
         except Exception as e:
             logger.error(
@@ -1713,7 +1727,7 @@ class PDFAnnotator:
         xref_match: Optional[Tuple[int, int, Optional[int], bool]] = None
         for page_idx in range(self.doc.page_count):
             page = self.doc[page_idx]
-            for ordinal, annot in enumerate(page.annots()):
+            for ordinal, annot in enumerate(page.annots()):  # type: ignore[attr-defined]
                 try:
                     if hasattr(annot, "parent") and annot.parent is None:
                         continue
@@ -1771,7 +1785,7 @@ class PDFAnnotator:
             return None
         page_idx, ordinal, _, _ = chosen
         page = self.doc[page_idx]
-        for index, annot in enumerate(page.annots()):
+        for index, annot in enumerate(page.annots()):  # type: ignore[attr-defined]
             if index == ordinal:
                 return page_idx, annot
         return None
@@ -1898,7 +1912,7 @@ class PDFAnnotator:
                 (None to keep unchanged)
             new_color: Optional new color/priority: "red", "amber", or "green" (None to keep unchanged)
             new_page_index: Optional new page index to move annotation to (None to keep on same page)
-            grader_name: Display name with role of modifier (e.g., "Prof. Smith (Teacher)")
+            grader_name: Display name with role of modifier (e.g., "Prof. Example (Teacher)")
             new_is_verdict: Optional verdict flag (None to keep unchanged)
             new_points: Optional updated drawing points in PDF coordinates
             new_stroke_color_rgb: Optional updated markup RGB color
@@ -1942,7 +1956,7 @@ class PDFAnnotator:
         if annot_xref:
             # Reload the annotation from the page using its xref
             fresh_annot = None
-            for a in page.annots():
+            for a in page.annots():  # type: ignore[attr-defined]
                 if hasattr(a, "xref") and a.xref == annot_xref:
                     fresh_annot = a
                     break
@@ -1955,7 +1969,7 @@ class PDFAnnotator:
         if (
             new_content is not None
             and textbox_content_error(new_content)
-            and annot.type[0] == fitz.PDF_ANNOT_FREE_TEXT
+            and annot.type[0] == fitz.PDF_ANNOT_FREE_TEXT  # type: ignore[attr-defined]
         ):
             logger.error("Refusing textbox update containing a NUL character")
             return False
@@ -2073,7 +2087,7 @@ class PDFAnnotator:
             new_page_index is not None and new_page_index != page_index
         )
         if (
-            _annot_type_code_pre == fitz.PDF_ANNOT_HIGHLIGHT
+            _annot_type_code_pre == fitz.PDF_ANNOT_HIGHLIGHT  # type: ignore[attr-defined]
             and new_quads is None
             and new_rect is not None
             and not _is_cross_page_move
@@ -2116,7 +2130,7 @@ class PDFAnnotator:
             # (and possibly a new anchor phrase). Highlights are quad-based, so
             # this recreates the annotation with the new geometry rather than
             # resizing a single rect.
-            if annot_type_code == fitz.PDF_ANNOT_HIGHLIGHT and (
+            if annot_type_code == fitz.PDF_ANNOT_HIGHLIGHT and (  # type: ignore[attr-defined]
                 new_quads is not None or new_anchor_text is not None
             ):
                 return self._replace_highlight_annotation(
@@ -2132,7 +2146,7 @@ class PDFAnnotator:
                     new_anchor_text,
                 )
 
-            if annot_type_code == fitz.PDF_ANNOT_INK and (
+            if annot_type_code == fitz.PDF_ANNOT_INK and (  # type: ignore[attr-defined]
                 new_points is not None or new_stroke_color_rgb is not None
             ):
                 return self._replace_drawing_annotation(
@@ -2146,7 +2160,7 @@ class PDFAnnotator:
                     new_is_verdict,
                 )
 
-            if annot_type_code == fitz.PDF_ANNOT_FREE_TEXT and (
+            if annot_type_code == fitz.PDF_ANNOT_FREE_TEXT and (  # type: ignore[attr-defined]
                 new_stroke_color_rgb is not None
                 or new_content is not None
                 or new_rect is not None
@@ -2164,10 +2178,10 @@ class PDFAnnotator:
                 )
 
             if new_rect is not None and annot_type_code in {
-                fitz.PDF_ANNOT_HIGHLIGHT,
-                fitz.PDF_ANNOT_SQUIGGLY,
-                fitz.PDF_ANNOT_STRIKE_OUT,
-                fitz.PDF_ANNOT_UNDERLINE,
+                fitz.PDF_ANNOT_HIGHLIGHT,  # type: ignore[attr-defined]
+                fitz.PDF_ANNOT_SQUIGGLY,  # type: ignore[attr-defined]
+                fitz.PDF_ANNOT_STRIKE_OUT,  # type: ignore[attr-defined]
+                fitz.PDF_ANNOT_UNDERLINE,  # type: ignore[attr-defined]
             }:
                 target_page_idx = (
                     new_page_index
@@ -2309,7 +2323,7 @@ class PDFAnnotator:
                     # Reload annotation from page to get fresh info dict
                     if annot_xref:
                         fresh_annot = None
-                        for a in page.annots():
+                        for a in page.annots():  # type: ignore[attr-defined]
                             if hasattr(a, "xref") and a.xref == annot_xref:
                                 fresh_annot = a
                                 break
@@ -2423,17 +2437,17 @@ class PDFAnnotator:
             annot_type = annot.type[1] if hasattr(annot, "type") else "Text"
             annot_type_name = str(annot_type).replace(" ", "").lower()
             is_text = (
-                annot_type_code == fitz.PDF_ANNOT_TEXT or annot_type_name == "text"
+                annot_type_code == fitz.PDF_ANNOT_TEXT or annot_type_name == "text"  # type: ignore[attr-defined]
             )
             is_freetext = (
-                annot_type_code == fitz.PDF_ANNOT_FREE_TEXT
+                annot_type_code == fitz.PDF_ANNOT_FREE_TEXT  # type: ignore[attr-defined]
                 or annot_type_name
                 in {
                     "freetext",
                     "textbox",
                 }
             )
-            is_ink = annot_type_code == fitz.PDF_ANNOT_INK or annot_type_name in {
+            is_ink = annot_type_code == fitz.PDF_ANNOT_INK or annot_type_name in {  # type: ignore[attr-defined]
                 "ink",
                 "drawing",
             }
@@ -2493,17 +2507,17 @@ class PDFAnnotator:
             # Create new annotation on target page
             new_annot = None
             if annot_type_name == "highlight":
-                new_annot = target_page.add_highlight_annot(rect)
+                new_annot = target_page.add_highlight_annot(rect)  # type: ignore[attr-defined]
             elif annot_type_name == "squiggly":
-                new_annot = target_page.add_squiggly_annot(rect)
+                new_annot = target_page.add_squiggly_annot(rect)  # type: ignore[attr-defined]
             elif annot_type_name == "strikeout":
-                new_annot = target_page.add_strikeout_annot(rect)
+                new_annot = target_page.add_strikeout_annot(rect)  # type: ignore[attr-defined]
             elif annot_type_name == "underline":
-                new_annot = target_page.add_underline_annot(rect)
+                new_annot = target_page.add_underline_annot(rect)  # type: ignore[attr-defined]
             elif is_text:
-                position = fitz.Point(rect.x0, rect.y0)
+                position = fitz.Point(rect.x0, rect.y0)  # type: ignore[operator]
                 icon = subject_metadata.get("icon") or "Note"
-                new_annot = target_page.add_text_annot(position, content, icon=icon)
+                new_annot = target_page.add_text_annot(position, content, icon=icon)  # type: ignore[attr-defined]
                 _keep_note_icon_centre_on_page(target_page, new_annot)
                 source_opacity = getattr(annot, "opacity", None)
                 if source_opacity is not None:
@@ -2519,8 +2533,8 @@ class PDFAnnotator:
                 text_color = _rgb_ints_to_floats(textbox_rgb) or native_color
                 new_rotation = (
                     _textbox_rotation(annot)
-                    + target_page.rotation
-                    - self.doc[old_page_index].rotation
+                    + target_page.rotation  # type: ignore[attr-defined]
+                    - self.doc[old_page_index].rotation  # type: ignore[attr-defined]
                 ) % 360
                 new_annot = _add_fitted_textbox(
                     target_page,
@@ -2567,14 +2581,14 @@ class PDFAnnotator:
                     tuple(pdf_point_to_native(point, target_page))
                     for point in points_to_store
                 ]
-                new_annot = target_page.add_ink_annot([converted_points])
+                new_annot = target_page.add_ink_annot([converted_points])  # type: ignore[attr-defined]
                 if stroke_rgb_float:
                     new_annot.set_colors(stroke=stroke_rgb_float)
                 new_annot.set_border(width=effective_stroke_width)
                 new_annot.set_opacity(effective_stroke_opacity)
             else:
-                position = fitz.Point(rect.x0, rect.y0)
-                new_annot = target_page.add_text_annot(position, content)
+                position = fitz.Point(rect.x0, rect.y0)  # type: ignore[operator]
+                new_annot = target_page.add_text_annot(position, content)  # type: ignore[attr-defined]
                 _keep_note_icon_centre_on_page(target_page, new_annot)
 
             if not new_annot:
@@ -2683,7 +2697,7 @@ class PDFAnnotator:
             # Delete old annotation from source page
             old_page = self.doc[old_page_index]
             try:
-                old_page.delete_annot(annot)
+                old_page.delete_annot(annot)  # type: ignore[attr-defined]
             except Exception as e:
                 logger.error("Failed to delete annotation from source page: %s", e)
 
@@ -2727,7 +2741,7 @@ class PDFAnnotator:
 
             if annot_xref:
                 try:
-                    annot = page.load_annot(annot_xref)
+                    annot = page.load_annot(annot_xref)  # type: ignore[attr-defined]
                 except Exception as refresh_error:
                     logger.error(
                         "Failed to refresh annotation xref=%s for deletion: %s",
@@ -2742,7 +2756,7 @@ class PDFAnnotator:
                     )
                     return False
 
-            page.delete_annot(annot)
+            page.delete_annot(annot)  # type: ignore[attr-defined]
             logger.info(
                 "Deleted annotation %s from page %d", annotation_identifier, page_index
             )
@@ -2802,8 +2816,11 @@ class PDFAnnotator:
             fit_existing_textboxes(self.doc, failed_xrefs=failed_xrefs)
             if embed_textbox_sans is not None and textbox_sans_font_xref is not None:
                 notation_font_xref = cache(partial(textbox_sans_font_xref, self.doc))
-                for page in self.doc:
-                    for annot in page.annots(types=(fitz.PDF_ANNOT_FREE_TEXT,)):
+                # Document iterates via __getitem__.
+                for page in self.doc:  # type: ignore[attr-defined]
+                    for annot in page.annots(
+                        types=(fitz.PDF_ANNOT_FREE_TEXT,),  # type: ignore[attr-defined]
+                    ):
                         if annot.xref in failed_xrefs:
                             continue
                         da = self.doc.xref_get_key(annot.xref, "DA")[1]
@@ -2827,7 +2844,7 @@ class PDFAnnotator:
                 self.doc.save(
                     str(output_path),
                     incremental=True,
-                    encryption=fitz.PDF_ENCRYPT_KEEP,
+                    encryption=fitz.PDF_ENCRYPT_KEEP,  # type: ignore[attr-defined]
                 )
             else:
                 self.doc.save(str(output_path), garbage=1, deflate=True)
@@ -2861,7 +2878,7 @@ class PDFAnnotator:
         page = self.doc[page_index]
         annotations = []
 
-        for annot in page.annots():
+        for annot in page.annots():  # type: ignore[attr-defined]
             try:
                 info = annot.info or {}
 
@@ -2895,7 +2912,7 @@ class PDFAnnotator:
                 )
                 extra_fields: dict[str, Any] = {}
 
-                if hasattr(annot, "type") and annot.type[0] == fitz.PDF_ANNOT_INK:
+                if hasattr(annot, "type") and annot.type[0] == fitz.PDF_ANNOT_INK:  # type: ignore[attr-defined]
                     annot_type_str = "drawing"
                     try:
                         pdf_points = self._extract_ink_points_pdf(annot, page)
@@ -2905,7 +2922,7 @@ class PDFAnnotator:
                         logger.warning("Failed to extract ink points: %s", e)
 
                 elif (
-                    hasattr(annot, "type") and annot.type[0] == fitz.PDF_ANNOT_FREE_TEXT
+                    hasattr(annot, "type") and annot.type[0] == fitz.PDF_ANNOT_FREE_TEXT  # type: ignore[attr-defined]
                 ):
                     annot_type_str = "textbox"
                     extra_fields["rotation"] = _textbox_rotation(annot)
@@ -2920,7 +2937,7 @@ class PDFAnnotator:
                 # extend/shorten.
                 if (
                     hasattr(annot, "type")
-                    and annot.type[0] == fitz.PDF_ANNOT_HIGHLIGHT
+                    and annot.type[0] == fitz.PDF_ANNOT_HIGHLIGHT  # type: ignore[attr-defined]
                 ):
                     markup_quads = _extract_markup_quads(annot)
                     if markup_quads:
@@ -3021,7 +3038,7 @@ class PDFAnnotator:
             return None
 
         page = self.doc[page_index]
-        text_instances = page.search_for(search_text)
+        text_instances = page.search_for(search_text)  # type: ignore[attr-defined]
 
         if text_instances:
             rect = text_instances[0]
@@ -3029,7 +3046,7 @@ class PDFAnnotator:
 
         if fuzzy and len(search_text) > 10:
             partial = search_text[:10]
-            text_instances = page.search_for(partial)
+            text_instances = page.search_for(partial)  # type: ignore[attr-defined]
             if text_instances:
                 rect = text_instances[0]
                 return BBox(x0=rect.x0, y0=rect.y0, x1=rect.x1, y1=rect.y1)

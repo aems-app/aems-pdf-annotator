@@ -86,7 +86,7 @@ window.PdfPreviewModalSidebarPanel = window.PdfPreviewModalSidebarPanel || {};
 
     /**
      * Build dotted initial(s) for one token.
-     * Handles hyphenated tokens such as "Eva-Karin" -> "E-K.".
+     * Handles hyphenated tokens such as "Test-Sample" -> "T-S.".
      *
      * @param {string} token - Name token
      * @returns {string} Initials for the token
@@ -110,13 +110,13 @@ window.PdfPreviewModalSidebarPanel = window.PdfPreviewModalSidebarPanel || {};
      * Role labels in parentheses are intentionally removed.
      *
      * Modes:
-     * - full: "Anna Maria Lindstrom" -> "Anna Maria L."
-     * - reduced: "Anna Maria Lindstrom" -> "A.M.L."
+     * - full: "Test Example" -> "Test E."
+     * - reduced: "Test Example" -> "T.E."
      *
      * @example
-     * formatDisplayName("Artem Kulachenko (Instructor)", "full") // "Artem K."
-     * formatDisplayName("Artem Kulachenko (Instructor)", "reduced") // "A.K."
-     * formatDisplayName("Eva-Karin Lindstrom", "reduced") // "E-K.L."
+     * formatDisplayName("Test Example", "full") // "Test E."
+     * formatDisplayName("Test Example", "reduced") // "T.E."
+     * formatDisplayName("Test-Name Example", "reduced") // "T-N.E."
      *
      * @param {string} fullName - Full name, optionally with role in parentheses
      * @param {string} [mode] - Display mode ("full" or "reduced")

@@ -2,14 +2,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nativeWireCases } from './fixtures/native-wire-contract.fixture.js';
-import glyphFixtures from './fixtures/luca-textbox-glyph-truth.json';
+import glyphFixtures from './fixtures/textbox-glyph-truth.json';
 
 const load = (name) => {
   const path = join(dirname(fileURLToPath(import.meta.url)), '../src', name);
   return import(pathToFileURL(path).href);
 };
 
-describe('Luca F1 scoped native identity through actual textbox callbacks', () => {
+describe('F1 scoped native identity through actual textbox callbacks', () => {
   let descriptors;
   let w;
   let d;

@@ -1,5 +1,5 @@
 /**
- * AEMS MASTER 547(a): ONE comment style on the PDF (Luca, the instructor).
+ * AEMS MASTER 547(a): ONE comment style on the PDF (instructor feedback).
  *
  * Defect class: visual provenance split. Teacher-created markup comments drew an orange
  * border/halo while AI comments drew a blue one, so the PDF showed two comment styles. The

@@ -27,7 +27,7 @@ from aems_pdf_annotator.models import (
     PDFAnnotation,
 )
 
-TEACHER = "Artem Kulachenko"
+TEACHER = "Fixture Teacher"
 OTHER_TEACHER = "Reader Grader"
 KINDS = [AnnotationType.TEXT, AnnotationType.TEXTBOX, AnnotationType.HIGHLIGHT]
 

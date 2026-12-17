@@ -497,7 +497,7 @@ describe('own markup editing with real pointer and click sequences', () => {
     expect(d.querySelector('.markup-selection-delete')?.isConnected).toBe(true);
   });
 
-  // Luca 2026-11-08 (item a): a teacher text box is dragged in normal review mode like the
+  // Instructor feedback, 2026-11-08 (item a): a teacher text box is dragged in normal review mode like the
   // other comments, without reopening the markup tool first.
   describe('241a: dragging a teacher text box in normal review mode', () => {
     beforeEach(() => {

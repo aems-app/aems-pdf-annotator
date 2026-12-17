@@ -4,7 +4,7 @@ import re
 from collections.abc import Callable
 from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from aems_pdf_annotator._fitz import fitz
 
@@ -77,7 +77,8 @@ def textbox_sans_font_xref(doc: fitz.Document, font: fitz.Font) -> int:
             continue
         if doc.extract_font(xref)[3] == font.buffer:
             return xref
-    return fitz.mupdf.pdf_add_cid_font(fitz._as_pdf_document(doc), font.this).pdf_to_num()
+    font_ref = fitz.mupdf.pdf_add_cid_font(fitz._as_pdf_document(doc), font.this)
+    return cast(int, font_ref.pdf_to_num())  # SWIG returns the integer object number.
 
 
 def embed_textbox_sans(

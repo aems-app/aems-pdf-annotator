@@ -1,6 +1,6 @@
 /** Synthetic native PDF annotation truth, captured using PDF.js 3.11.174 and MuPDF. */
 import { beforeAll, expect, it } from 'vitest';
-import fixtures from './fixtures/luca-rotation-truth.json';
+import fixtures from './fixtures/rotation-truth.json';
 
 beforeAll(async () => { await import('../src/pdf-preview-modal/rendering.js'); });
 

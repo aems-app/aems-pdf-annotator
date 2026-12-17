@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, expect, it, vi } from 'vitest';
-import fixtures from './fixtures/luca-textbox-glyph-truth.json';
+import fixtures from './fixtures/textbox-glyph-truth.json';
 
 const sourceRoot=join(dirname(fileURLToPath(import.meta.url)),'../src');
 const read = name => {

@@ -33,7 +33,7 @@ def test_same_page_textbox_recreation_preserves_native_rotation_and_glyph_direct
     with fitz.open() as document:
         page = document.new_page(width=595, height=842)
         page.set_rotation(90)
-        annotation = page.add_freetext_annot(
+        page.add_freetext_annot(
             fitz.Rect(50, 50, 250, 150),
             TEXT,
             fontsize=8,
@@ -78,7 +78,7 @@ def test_page_move_preserves_the_native_display_glyph_direction(
         for rotation in page_rotations:
             document.new_page(width=595, height=842).set_rotation(rotation)
         page = document[0]
-        annotation = page.add_freetext_annot(
+        page.add_freetext_annot(
             fitz.Rect(50, 50, 250, 150),
             TEXT,
             fontsize=8,

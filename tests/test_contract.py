@@ -10,7 +10,7 @@ from aems_pdf_annotator.contract import (
     ContractValidationError,
 )
 from aems_pdf_annotator.models import (
-    AnnotationType, AnnotationColor, AnnotationSource,
+    AnnotationType, AnnotationColor,
 )
 
 
@@ -219,9 +219,9 @@ class TestFeedbackItemConversion:
         }
         annot = feedback_item_to_annotation(
             item, page_width=612, page_height=792,
-            grader_name="Prof. Smith",
+            grader_name="Prof. Example",
         )
-        assert annot.grader_name == "Prof. Smith"
+        assert annot.grader_name == "Prof. Example"
 
     def test_bbox_calculated_from_normalized_coords(self):
         item = {
