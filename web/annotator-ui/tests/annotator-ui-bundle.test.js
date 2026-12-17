@@ -68,7 +68,7 @@ describe('annotator-ui bundle export surface', () => {
       context: {
         assignmentId: 11,
         submissionId: 22,
-        studentName: 'Alice',
+        studentName: 'Sample Student',
         mode: 'local',
         annotatedPdfPolicy: 'local_required',
       },
@@ -77,7 +77,7 @@ describe('annotator-ui bundle export surface', () => {
 
     expect(modal._state.options.assignmentId).toBe(11);
     expect(modal._state.options.submissionId).toBe(22);
-    expect(modal._state.options.studentName).toBe('Alice');
+    expect(modal._state.options.studentName).toBe('Sample Student');
     expect(modal._state.options.mode).toBe('local');
     expect(modal._state.options.modeAdapter).toBe(hostApi);
     expect(modal._state.options.annotatedPdfPolicy).toBe('local_required');

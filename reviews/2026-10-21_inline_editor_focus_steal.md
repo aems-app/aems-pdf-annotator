@@ -2,7 +2,7 @@
 
 Date: 2026-10-21
 
-Fixed and verified locally in `D:\Temp\Artem\aems-pdf-annotator-redo540`.
+Fixed and verified locally in the `aems-pdf-annotator-redo540` worktree.
 The brief identifies the starting branch as `fix/inline-editor-focus-steal` and
 base as `226555d`. No git commands were run; those identifiers were not independently
 checked. Regression tests were written and run before changing production source.

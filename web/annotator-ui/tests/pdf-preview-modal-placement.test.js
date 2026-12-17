@@ -189,7 +189,7 @@ async function createSplitOwnershipHarness({
     id: 'owned-comment', stable_id: 'owned-comment', xref: 42, page_index: 0,
     etag: 'fixture-owned-comment',
     type: 'Highlight', content: 'Teacher feedback', source, original_source: 'AI',
-    color: 'amber', grader_name: 'Artem Kulachenko', rect: [50, 50, 150, 70],
+    color: 'amber', grader_name: 'Fixture Teacher', rect: [50, 50, 150, 70],
     quads: [[50, 50, 150, 70]], anchor_text: 'answer text',
   };
   let serverAnnotation = { ...annotation };

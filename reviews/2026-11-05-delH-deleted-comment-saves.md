@@ -28,7 +28,7 @@ Reverted checks used actual `git checkout <pre-fix> -- <implementation file>` an
 
 - Full Vitest: **645 passed, 0 failed, 0 skipped, 34 files**. Every source importer is included in this suite.
 - Gesture module: **77 passed, 0 failed, 0 skipped**.
-- Python: **107 passed, 0 failed, 0 skipped** using `D:/temp/artem/aems/venv/Scripts/python.exe -m pytest tests -q --basetemp=.test-output/pytest-delH`. `PYTHONPATH` used this worktree's Windows-form `src;vendor-packages/aems-pdf-annotator/src`, and the imported `aems_pdf_annotator.__file__` was printed from this checkout. `AEMS_TEST_RUN_KIND=delH`.
+- Python: **107 passed, 0 failed, 0 skipped** using the AEMS virtual environment and `python -m pytest tests -q --basetemp=.test-output/pytest-delH`. `PYTHONPATH` used this worktree's Windows-form `src;vendor-packages/aems-pdf-annotator/src`, and the imported `aems_pdf_annotator.__file__` was printed from this checkout. `AEMS_TEST_RUN_KIND=delH`.
 - `npm run build`: passed. Generated JS, map, and CSS remain ignored under `web/annotator-ui/dist`.
 - Babel compile: passed with `python -m babel.messages.frontend compile -d src/aems/web/translations -l sv`. The Python catalog test reads the actual compiled Swedish MO file.
 - ESLint: 0 errors, 3 warnings in unchanged code. The same constructs are present at base `259d53a`.

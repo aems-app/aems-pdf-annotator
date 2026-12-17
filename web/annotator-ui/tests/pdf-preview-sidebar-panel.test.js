@@ -16,36 +16,36 @@ describe('pdf preview sidebar panel name formatting', () => {
   it('formats full mode as given name(s) plus surname initial', async () => {
     const sidebarPanel = await loadSidebarPanelModule();
     expect(
-      sidebarPanel.formatDisplayName('Artem Kulachenko (Instructor)', sidebarPanel.NAME_DISPLAY_MODE.FULL),
-    ).toBe('Artem K.');
+      sidebarPanel.formatDisplayName('Sample Reviewer (Instructor)', sidebarPanel.NAME_DISPLAY_MODE.FULL),
+    ).toBe('Sample R.');
     expect(
-      sidebarPanel.formatDisplayName('Eva-Karin Lindtrom', sidebarPanel.NAME_DISPLAY_MODE.FULL),
-    ).toBe('Eva-Karin L.');
+      sidebarPanel.formatDisplayName('Test-Name Example', sidebarPanel.NAME_DISPLAY_MODE.FULL),
+    ).toBe('Test-Name E.');
     expect(
-      sidebarPanel.formatDisplayName('Anna Maria Lindtrom', sidebarPanel.NAME_DISPLAY_MODE.FULL),
-    ).toBe('Anna Maria L.');
+      sidebarPanel.formatDisplayName('Sample Middle Example', sidebarPanel.NAME_DISPLAY_MODE.FULL),
+    ).toBe('Sample Middle E.');
   });
 
   it('formats reduced mode as initials only', async () => {
     const sidebarPanel = await loadSidebarPanelModule();
     expect(
-      sidebarPanel.formatDisplayName('Artem Kulachenko', sidebarPanel.NAME_DISPLAY_MODE.REDUCED),
-    ).toBe('A.K.');
+      sidebarPanel.formatDisplayName('Sample Reviewer', sidebarPanel.NAME_DISPLAY_MODE.REDUCED),
+    ).toBe('S.R.');
     expect(
-      sidebarPanel.formatDisplayName('Eva-Karin Lindtrom', sidebarPanel.NAME_DISPLAY_MODE.REDUCED),
-    ).toBe('E-K.L.');
+      sidebarPanel.formatDisplayName('Test-Name Example', sidebarPanel.NAME_DISPLAY_MODE.REDUCED),
+    ).toBe('T-N.E.');
     expect(
-      sidebarPanel.formatDisplayName('Anna Maria Lindtrom', sidebarPanel.NAME_DISPLAY_MODE.REDUCED),
-    ).toBe('A.M.L.');
+      sidebarPanel.formatDisplayName('Sample Middle Example', sidebarPanel.NAME_DISPLAY_MODE.REDUCED),
+    ).toBe('S.M.E.');
   });
 
   it('keeps single-token names as-is', async () => {
     const sidebarPanel = await loadSidebarPanelModule();
-    expect(sidebarPanel.formatDisplayName('Artem', sidebarPanel.NAME_DISPLAY_MODE.REDUCED)).toBe('Artem');
+    expect(sidebarPanel.formatDisplayName('Sample', sidebarPanel.NAME_DISPLAY_MODE.REDUCED)).toBe('Sample');
   });
 
   it('keeps abbreviateName backward compatible with full mode', async () => {
     const sidebarPanel = await loadSidebarPanelModule();
-    expect(sidebarPanel.abbreviateName('Artem Kulachenko')).toBe('Artem K.');
+    expect(sidebarPanel.abbreviateName('Sample Reviewer')).toBe('Sample R.');
   });
 });

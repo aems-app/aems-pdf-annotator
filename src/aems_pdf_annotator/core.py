@@ -1912,7 +1912,7 @@ class PDFAnnotator:
                 (None to keep unchanged)
             new_color: Optional new color/priority: "red", "amber", or "green" (None to keep unchanged)
             new_page_index: Optional new page index to move annotation to (None to keep on same page)
-            grader_name: Display name with role of modifier (e.g., "Prof. Smith (Teacher)")
+            grader_name: Display name with role of modifier (e.g., "Prof. Example (Teacher)")
             new_is_verdict: Optional verdict flag (None to keep unchanged)
             new_points: Optional updated drawing points in PDF coordinates
             new_stroke_color_rgb: Optional updated markup RGB color

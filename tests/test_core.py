@@ -119,13 +119,13 @@ class TestMetadataEncoding:
 
 class TestAuthorNormalization:
     def test_strips_role_suffix(self):
-        assert _normalize_pdf_author_name("Alice Smith (Teacher)") == "Alice Smith"
+        assert _normalize_pdf_author_name("Sample Teacher (Teacher)") == "Sample Teacher"
 
     def test_preserves_plain_name(self):
-        assert _normalize_pdf_author_name("Bob Jones") == "Bob Jones"
+        assert _normalize_pdf_author_name("Sample Reviewer") == "Sample Reviewer"
 
     def test_strips_swedish_role(self):
-        assert _normalize_pdf_author_name("Erik Svensson (Lid)") == "Erik Svensson"
+        assert _normalize_pdf_author_name("Fixture Member (Lid)") == "Fixture Member"
 
     def test_empty_string(self):
         assert _normalize_pdf_author_name("") == ""
@@ -490,7 +490,7 @@ class TestPDFAnnotator:
                 id="ownership-roundtrip", page_index=0,
                 bbox=BBox(x0=50, y0=50, x1=200, y1=80),
                 kind=kind, color=AnnotationColor.GREEN,
-                comment="Teacher feedback", grader_name="Artem Kulachenko",
+                comment="Teacher feedback", grader_name="Fixture Teacher",
                 source=AnnotationSource.AI,
             ))
             page = annotator.doc[0]

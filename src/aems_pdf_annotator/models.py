@@ -172,7 +172,7 @@ class PDFAnnotation(BaseModel):
         comment: Comment text
         check_id: Associated check ID (optional)
         created_by: User ID who created this annotation
-        grader_name: Display name of grader with role (e.g., "Alice Smith (TA)")
+        grader_name: Display name of grader with role (e.g., "Sample Assistant (TA)")
         created_at: Creation timestamp
         modified_by: User ID who last modified this annotation
         modified_by_name: Display name of last modifier with role
@@ -314,7 +314,7 @@ class PDFAnnotation(BaseModel):
 
         Args:
             user_id: ID of user making the modification
-            grader_name: Display name with role of modifier (e.g., "Prof. Smith (Teacher)")
+            grader_name: Display name with role of modifier (e.g., "Prof. Example (Teacher)")
             **kwargs: Fields to update
         """
         for key, value in kwargs.items():

@@ -134,8 +134,8 @@ def test_transfer_ownership_to_human():
         color=AnnotationColor.GREEN,
     )
     assert annot.source == AnnotationSource.AI
-    result = annot.transfer_ownership_to_human("user-123", "Prof. Smith")
+    result = annot.transfer_ownership_to_human("user-123", "Prof. Example")
     assert result is True
     assert annot.source == AnnotationSource.HUMAN
     assert annot.original_source == AnnotationSource.AI
-    assert annot.grader_name == "Prof. Smith"
+    assert annot.grader_name == "Prof. Example"
