@@ -262,7 +262,7 @@ async function createSplitOwnershipHarness({
       const other = expectedSource === 'AI' ? humanList : aiList;
       expect(target.querySelectorAll('.list-group-item')).toHaveLength(1);
       expect(other.querySelectorAll('.list-group-item')).toHaveLength(0);
-      expect(target.textContent).toContain('A.K.');
+      expect(target.textContent).toContain('F.T.');
       const entries = Object.values(options.getAnnotationsData()).flat();
       expect(entries).toHaveLength(1);
       expect(entries[0]).toMatchObject({ source: expectedSource, grader_name: annotation.grader_name });
