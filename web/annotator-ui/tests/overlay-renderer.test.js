@@ -123,6 +123,35 @@ describe('overlay-renderer', () => {
     renderer.destroy();
   });
 
+  it.each([true, false])('makes marker labels keyboard-accessible when annotation editing is %s', async (annotationCrud) => {
+    const mod = await loadOverlayRendererModule();
+    const renderer = mod.createOverlayRenderer({
+      capabilities: { annotationCrud },
+      getAnnotationsData: () => ({ 0: [
+        { xref: 1, type: 'Text', rect: [10, 20, 32, 42], content: 'Check the sign' },
+        { xref: 2, type: 'Text', rect: [40, 20, 62, 42], content: 'Use both terms' },
+      ] }),
+      helpers: {
+        renderCompactInlineLabelContent: (label, _number, text) => { label.textContent = text; },
+      },
+    });
+
+    renderer.renderPage(1, true);
+    const markers = [...document.querySelectorAll('.annotation-marker')];
+    expect(markers).toHaveLength(2);
+    for (const [index, marker] of markers.entries()) {
+      if (annotationCrud) {
+        expect(marker.getAttribute('tabindex')).toBe('0');
+        const label = document.getElementById(marker.getAttribute('aria-labelledby'));
+        expect(label).toBe(marker.querySelector('.annotation-label'));
+        expect(label.textContent).toBe(['Check the sign', 'Use both terms'][index]);
+      } else {
+        expect(marker.hasAttribute('tabindex')).toBe(false);
+        expect(marker.hasAttribute('aria-labelledby')).toBe(false);
+      }
+    }
+  });
+
   it('renders non-markup annotations and emits marker clicks', async () => {
     const mod = await loadOverlayRendererModule();
     const annotationsData = {
