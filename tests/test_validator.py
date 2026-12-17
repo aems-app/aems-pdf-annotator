@@ -1,5 +1,5 @@
 from aems_pdf_annotator.validator import (
-    AnnotationValidator, validate_annotations,
+    validate_annotations,
     BBoxIssueSeverity,
 )
 from aems_pdf_annotator.models import (

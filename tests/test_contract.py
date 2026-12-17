@@ -10,7 +10,7 @@ from aems_pdf_annotator.contract import (
     ContractValidationError,
 )
 from aems_pdf_annotator.models import (
-    AnnotationType, AnnotationColor, AnnotationSource,
+    AnnotationType, AnnotationColor,
 )
 
 
