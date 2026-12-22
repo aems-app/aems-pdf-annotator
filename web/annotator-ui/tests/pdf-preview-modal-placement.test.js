@@ -2302,6 +2302,18 @@ describe('pdf-preview-modal placement helpers', () => {
       h.handle.destroy();
     });
 
+    it('a comment whose source is not recorded is not restored as an AI comment', async () => {
+      // An AI comment is signed "AEMS": the note would lose its author.
+      const { h, createAnnotation } = await deletedThenRestored({ undo: false, stored: {
+        type: 'Text', quads: undefined, source: null, original_source: null,
+      } });
+      h.dispatchUndo();
+      await vi.waitFor(() => expect(createAnnotation).toHaveBeenCalledTimes(1));
+
+      expect(createAnnotation.mock.calls[0][2]).toMatchObject({ source: 'HUMAN', author_name: 'Fixture Teacher' });
+      h.handle.destroy();
+    });
+
     it('an ordinary note is restored without a verdict mark or a task', async () => {
       const { h, createAnnotation } = await deletedThenRestored({ stored: {
         type: 'Text', quads: undefined, is_verdict: false, original_source: null,

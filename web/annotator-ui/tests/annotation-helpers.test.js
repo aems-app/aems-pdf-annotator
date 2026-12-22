@@ -21,6 +21,28 @@ describe('annotation identifier helpers', () => {
   });
 });
 
+describe('the record of a deleted comment', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    delete window.PdfPreviewModalAnnotationHelpers;
+  });
+
+  const DATES = { created_at: '2026-01-02T03:04:05+01:00', modified_at: '2026-01-03T03:04:05+01:00' };
+
+  it.each([
+    [{ stable_id: 'c1', icon: 'Star', original_source: 'AI', ...DATES, content: 'Bra.' },
+      { stable_id: 'c1', icon: 'Star', original_source: 'AI', ...DATES }],
+    [{ stable_id: 'c1', has_explicit_stable_id: true, icon: null, original_source: null, created_at: null }, { stable_id: 'c1' }],
+    // The reader derived this id; writing it would make it a real one.
+    [{ stable_id: 'Text', has_explicit_stable_id: false, icon: 'Comment' }, { icon: 'Comment' }],
+    [{}, {}],
+    [null, {}],
+  ])('%j leaves %j', async (ann, expected) => {
+    const helpers = await loadAnnotationHelpersModule();
+    expect(helpers.deletedAnnotationRecord(ann)).toEqual(expected);
+  });
+});
+
 // H1-r2: the source the UI displays defaults an unrecorded marker to "AI"; the source it SENDS
 // must be the recorded one only, or one click relabels a legacy teacher marker "AEMS".
 describe('recorded annotation source', () => {
