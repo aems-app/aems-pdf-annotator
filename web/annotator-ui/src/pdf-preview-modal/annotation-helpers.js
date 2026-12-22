@@ -451,6 +451,18 @@ window.PdfPreviewModalAnnotationHelpers = window.PdfPreviewModalAnnotationHelper
         return body;
     };
 
+    /**
+     * What a deleted comment was, apart from what the page draws: its id, icon, first author
+     * and dates. The undo of the delete sends it as `restored`, so that the server gives back
+     * the same comment. An id the server only derived is not sent.
+     */
+    exports.deletedAnnotationRecord = function deletedAnnotationRecord(ann) {
+        const { stable_id, icon, original_source, created_at, modified_at } = ann || {};
+        const record = { icon, original_source, created_at, modified_at };
+        if (ann?.has_explicit_stable_id !== false) record.stable_id = stable_id;
+        return Object.fromEntries(Object.entries(record).filter(([, value]) => value));
+    };
+
     // MASTER 539a: ONE rule for "a comment the teacher created in this session and never gave text".
     // _newDraft survives the priority/verdict/move rewrites that strip _isTemporary; it is dropped
     // when a save returns the server copy (which carries no client flags).

@@ -3262,7 +3262,10 @@ window.PdfPreviewModalCrud = window.PdfPreviewModalCrud || {};
                         check_id: originalAnn.check_id,
                         task_id: originalAnn.task_id,
                         stable_id: _extractStableIdentifier(originalAnn, null),
-                        source: _h.resolveAnnotationSource ? _h.resolveAnnotationSource(originalAnn) : originalAnn.source,
+                        // Recorded only: a guessed "AI" would sign the restored comment "AEMS".
+                        source: _h.recordedAnnotationSource ? _h.recordedAnnotationSource(originalAnn) : originalAnn.source,
+                        is_verdict: originalAnn.is_verdict,
+                        restored: _h.deletedAnnotationRecord ? _h.deletedAnnotationRecord(originalAnn) : undefined,
                     },
                 }, { epoch: requestEpoch });
 
