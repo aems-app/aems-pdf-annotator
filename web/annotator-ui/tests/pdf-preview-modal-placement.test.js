@@ -178,7 +178,7 @@ function createMarker({
 
 // Real list renderers and annotation model, with only the host API/PDF viewer stubbed.
 async function createSplitOwnershipHarness({
-  source = 'AI', updateResult = null, createAnnotation, deleteAnnotation,
+  source = 'AI', updateResult = null, createAnnotation, deleteAnnotation, stored = {},
 } = {}) {
   await import('../src/pdf-preview-modal/utils.js');
   await import('../src/pdf-preview-modal/annotation-helpers.js');
@@ -190,7 +190,7 @@ async function createSplitOwnershipHarness({
     etag: 'fixture-owned-comment',
     type: 'Highlight', content: 'Teacher feedback', source, original_source: 'AI',
     color: 'amber', grader_name: 'Fixture Teacher', rect: [50, 50, 150, 70],
-    quads: [[50, 50, 150, 70]], anchor_text: 'answer text',
+    quads: [[50, 50, 150, 70]], anchor_text: 'answer text', ...stored,
   };
   let serverAnnotation = { ...annotation };
   function persistUpdate(body) {
@@ -1612,7 +1612,7 @@ describe('pdf-preview-modal placement helpers', () => {
     harness.handle.destroy();
   });
 
-  it('keeps the recreate payload unchanged for a non-highlight Text annotation', async () => {
+  it('recreates a non-highlight Text annotation without highlight fields, linked to its task', async () => {
     const createAnnotation = vi.fn().mockResolvedValue({ success: true });
     const harness = await createUndoHarness({
       createAnnotation,
@@ -1650,6 +1650,7 @@ describe('pdf-preview-modal placement helpers', () => {
       color: 'amber',
       page_index: 0,
       source: 'HUMAN',
+      check_id: 'Q1-05',
     });
     expect(createAnnotation.mock.calls[0][2]).not.toHaveProperty('quads');
     harness.handle.destroy();
@@ -2151,14 +2152,14 @@ describe('pdf-preview-modal placement helpers', () => {
 
     // A sidebar delete, then (unless undo is false) its undo, which recreates the annotation with a new xref
     // (or none).
-    async function deletedThenRestored({ withoutXref = false, undo = true } = {}) {
+    async function deletedThenRestored({ withoutXref = false, undo = true, stored } = {}) {
       let fixture;
       let nextXref = 43;
       const createAnnotation = vi.fn(async (_assignment, _submission, body) => ({
         success: true, annotation: { ...fixture, ...body, xref: withoutXref ? null : nextXref++ },
       }));
       const deleteAnnotation = vi.fn().mockResolvedValue({ success: true });
-      const h = await splitHarness({ createAnnotation, deleteAnnotation });
+      const h = await splitHarness({ createAnnotation, deleteAnnotation, stored });
       fixture = h.annotation;
       await h.controller.deleteAnnotation(0, 'owned-comment');
       expect(deleteAnnotation).toHaveBeenCalledTimes(1);
@@ -2174,9 +2175,10 @@ describe('pdf-preview-modal placement helpers', () => {
     }
 
     // A selected pen stroke; deleteStroke() presses the Delete key.
-    async function strokeSelected() {
+    async function strokeSelected({ stored = {}, entry = {} } = {}) {
       const selection = { deleteSelected: vi.fn(), getSelected: vi.fn(() => null), deferRefresh: () => false, deselect: vi.fn(), destroy: vi.fn(), init: vi.fn() };
       window.PdfPreviewModalMarkupSelection = selection;
+      await import('../src/pdf-preview-modal/annotation-helpers.js');
       const createAnnotation = vi.fn(async (_assignment, _submission, body) => ({
         success: true, annotation: { ...body, stable_id: 'stroke-2', xref: 61, etag: 'fixture-stroke-2' },
       }));
@@ -2186,7 +2188,7 @@ describe('pdf-preview-modal placement helpers', () => {
         deleteAnnotation,
         visibilityController: {}, // the undo and the redo re-render the page overlay
         annotations: {
-          0: [{ stable_id: 'stroke-1', xref: 60, page_index: 0, type: 'drawing', content: '', source: 'HUMAN', etag: 'fixture-stroke-1' }],
+          0: [{ stable_id: 'stroke-1', xref: 60, page_index: 0, type: 'drawing', content: '', source: 'HUMAN', etag: 'fixture-stroke-1', ...stored }],
         },
       });
       selection.deleteSelected.mockReturnValue({
@@ -2197,6 +2199,7 @@ describe('pdf-preview-modal placement helpers', () => {
           content: '',
           color: { name: 'red', rgb: [1, 0, 0] },
           points: [{ x: 10, y: 92 }, { x: 20, y: 102 }],
+          ...entry,
         },
       });
       return { h, createAnnotation, deleteAnnotation, deleteStroke: () => selection.onDeleteRequested() };
@@ -2204,8 +2207,8 @@ describe('pdf-preview-modal placement helpers', () => {
 
     // A pen stroke deleted with the Delete key, then (unless undo is false) its undo, which recreates it as
     // stroke-2.
-    async function strokeDeletedThenRestored({ undo = true } = {}) {
-      const { h, createAnnotation, deleteAnnotation, deleteStroke } = await strokeSelected();
+    async function strokeDeletedThenRestored({ undo = true, ...stroke } = {}) {
+      const { h, createAnnotation, deleteAnnotation, deleteStroke } = await strokeSelected(stroke);
       deleteStroke();
       await vi.waitFor(() => expect(h.getUndoStacks().local).toHaveLength(1));
       expect(h.handle.getAnnotations()).toEqual({});
@@ -2246,6 +2249,86 @@ describe('pdf-preview-modal placement helpers', () => {
       await vi.waitFor(() => expect(createAnnotation).toHaveBeenCalledTimes(2));
       expect(createAnnotation.mock.calls[1]).toEqual(createAnnotation.mock.calls[0]);
       await vi.waitFor(() => h.expectBucket('AI'));
+      h.handle.destroy();
+    });
+
+    // The undo of a delete asks for the same comment: a server that gets only its text, place and colour
+    // makes a new one, without its task, icon, first author and dates (GUI check 2026-12-22, F3).
+    const DATES = { created_at: '2026-01-02T03:04:05+01:00', modified_at: '2026-01-03T03:04:05+01:00' };
+
+    it('the undo of a deleted stroke asks for the same stroke', async () => {
+      const points = [[10.25, 700.5], [20.75, 690.125]];
+      const pen = { drawing_style: 'highlighter', stroke_width: 9, stroke_opacity: 0.4 };
+      const { h, createAnnotation } = await strokeDeletedThenRestored({
+        stored: { ...pen, ...DATES, points, source: 'AI', original_source: 'AI', grader_name: 'AEMS' },
+        entry: { style: 'highlighter', strokeWidth: 9, opacity: 0.4 },
+      });
+
+      expect(createAnnotation.mock.calls[0][2]).toEqual({
+        page_index: 0, content: '', type: 'drawing', color: 'red', stroke_color_rgb: [1, 0, 0],
+        ...pen, points, source: 'AI', author_name: 'AEMS',
+        restored: { stable_id: 'stroke-1', original_source: 'AI', ...DATES },
+      });
+      h.handle.destroy();
+    });
+
+    it('a deleted stroke whose pen is not recorded comes back as the page drew it', async () => {
+      const { h, createAnnotation } = await strokeDeletedThenRestored({
+        stored: { source: null, has_explicit_stable_id: false },
+        entry: { style: 'pen', strokeWidth: 2, opacity: 1 },
+      });
+
+      const body = createAnnotation.mock.calls[0][2];
+      expect(body).toMatchObject({
+        type: 'drawing', drawing_style: 'pen', stroke_width: 2, stroke_opacity: 1, source: 'HUMAN',
+      });
+      expect(body.points).toHaveLength(2);
+      expect(body).not.toHaveProperty('restored.stable_id');
+      h.handle.destroy();
+    });
+
+    it.each([
+      ['a sticky note', { type: 'Text', quads: undefined, anchor_text: undefined }],
+      ['a highlight', {}],
+    ])('the undo of %s asks for the same comment', async (_name, shape) => {
+      const { h, createAnnotation } = await deletedThenRestored({ stored: {
+        ...shape, ...DATES, check_id: 'Q1_SUMMARY', task_id: 'Q1', is_verdict: true, icon: 'Star',
+      } });
+
+      expect(createAnnotation.mock.calls[0][2]).toMatchObject({
+        check_id: 'Q1_SUMMARY', is_verdict: true, source: 'AI', author_name: 'Fixture Teacher',
+        restored: { stable_id: 'owned-comment', icon: 'Star', original_source: 'AI', ...DATES },
+      });
+      h.handle.destroy();
+    });
+
+    it('an ordinary note is restored without a verdict mark or a task', async () => {
+      const { h, createAnnotation } = await deletedThenRestored({ stored: {
+        type: 'Text', quads: undefined, is_verdict: false, original_source: null,
+      } });
+
+      const body = createAnnotation.mock.calls[0][2];
+      expect(body).not.toHaveProperty('is_verdict');
+      expect(body).not.toHaveProperty('check_id');
+      expect(body.restored).toEqual({ stable_id: 'owned-comment' });
+      h.handle.destroy();
+    });
+
+    it('a comment that comes back under its old id can be edited, deleted and restored again', async () => {
+      const { h, createAnnotation, deleteAnnotation } = await deletedThenRestored();
+      expect(entries(h)[0].stable_id).toBe('owned-comment');
+
+      await saveSidebarEdit(h, 'Edited after the undo');
+      await settle();
+      expect(h.updateAnnotation.mock.calls.at(-1)[2]).toBe('owned-comment');
+      expect(entries(h)[0].content).toBe('Edited after the undo');
+
+      await h.controller.deleteAnnotation(0, 'owned-comment');
+      expect(deleteAnnotation).toHaveBeenCalledTimes(2);
+      await settle();
+      h.dispatchUndo();
+      await vi.waitFor(() => expect(createAnnotation).toHaveBeenCalledTimes(2));
+      expect(createAnnotation.mock.calls[1][2].content).toBe('Edited after the undo');
       h.handle.destroy();
     });
 
