@@ -2261,7 +2261,7 @@ describe('pdf-preview-modal placement helpers', () => {
       const pen = { drawing_style: 'highlighter', stroke_width: 9, stroke_opacity: 0.4 };
       const { h, createAnnotation } = await strokeDeletedThenRestored({
         stored: { ...pen, ...DATES, points, source: 'AI', original_source: 'AI', grader_name: 'AEMS' },
-        entry: { style: 'highlighter', strokeWidth: 9, opacity: 0.4 },
+        entry: { style: 'pen', strokeWidth: 2, opacity: 1 }, // the recorded pen wins
       });
 
       expect(createAnnotation.mock.calls[0][2]).toEqual({
