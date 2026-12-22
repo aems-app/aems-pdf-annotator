@@ -11,6 +11,14 @@ All notable changes to `aems-pdf-annotator` are recorded here. Format follows [K
 
 ### Fixed
 
+- Undo of a delete gives back the same comment. The page sends the comment's task link,
+  verdict mark and recorded source, and as `restored` its id, icon, first author's source
+  and dates. The undo of a deleted pen stroke sends the type `drawing` with the style, width,
+  opacity and stored points; it sent the unknown type `stroke` without the pen. A comment
+  whose source is not recorded is no longer restored as an AI comment.
+- `get_annotations_on_page()` reports `created_at` and `modified_at` as ISO times, or None
+  when the PDF holds no date with a time zone.
+
 - Overlapping writes to one comment wait for the preceding response and carry its
   comment etag. A conflict cancels queued writes and shows the current comment;
   successful own overlaps retain the history refresh. Revert to AI carries the

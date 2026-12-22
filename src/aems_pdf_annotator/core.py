@@ -463,6 +463,22 @@ def _format_pdf_datetime(value: Optional[datetime] = None) -> str:
     return f"D:{dt:%Y%m%d%H%M%S}{sign}{offset_hours:02d}'{offset_minutes:02d}'"
 
 
+def _iso_from_pdf_datetime(value: Optional[str]) -> Optional[str]:
+    """The ISO time of a PDF date with a time zone; None for any other text."""
+    found = re.fullmatch(
+        r"D:(\d{14})(?:([+-]\d\d)'(\d\d)|Z(?:00'00)?)'?", (value or "").strip()
+    )
+    if not found:
+        return None
+    stamp, hours, minutes = found.groups()
+    try:
+        return datetime.strptime(
+            f"{stamp}{hours or '+00'}{minutes or '00'}", "%Y%m%d%H%M%S%z"
+        ).isoformat()
+    except ValueError:
+        return None
+
+
 
 def _pymupdf_rect_to_pdf(
     rect: "fitz.Rect", page_height: float
@@ -2976,6 +2992,9 @@ class PDFAnnotator:
                     "source": subject_metadata.get("source"),
                     "original_source": subject_metadata.get("original_source"),
                     "is_verdict": bool(subject_metadata.get("is_verdict")),
+                    # The undo of a delete sends these back.
+                    "created_at": _iso_from_pdf_datetime(info.get("creationDate")),
+                    "modified_at": _iso_from_pdf_datetime(info.get("modDate")),
                     **extra_fields,
                 }
                 annotation_data["check_id"] = (

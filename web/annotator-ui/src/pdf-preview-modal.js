@@ -4695,7 +4695,13 @@
                     content: item.entry.content,
                     color: item.entry.color && item.entry.color.name ? item.entry.color.name : (typeof item.entry.color === 'string' ? item.entry.color : 'amber'),
                     stroke_color_rgb: item.type === 'textbox' && TextboxModule ? TextboxModule.resolveColorRgb(item.entry.color) : (item.entry.color && item.entry.color.rgb ? item.entry.color.rgb : null),
-                    type: item.type === 'textbox' ? 'textbox' : 'stroke',
+                    type: item.type === 'textbox' ? 'textbox' : 'drawing',
+                    source: recordedAnnotationSource(deletedAnnotation) || 'HUMAN',
+                    restored: _helpers.deletedAnnotationRecord?.(deletedAnnotation),
+                    // The recorded pen, else the one the page drew with.
+                    drawing_style: deletedAnnotation?.drawing_style ?? item.entry.style,
+                    stroke_width: deletedAnnotation?.stroke_width ?? item.entry.strokeWidth,
+                    stroke_opacity: deletedAnnotation?.stroke_opacity ?? item.entry.opacity,
                     rect: (function () {
                         if (item.type !== 'textbox' || !TextboxModule || typeof TextboxModule.getTextboxCanvasRect !== 'function') return null;
                         var wrappers = document.querySelectorAll('#pdfGradedContainer .pdf-page-wrapper');
@@ -4714,7 +4720,7 @@
                             Math.max(tl[1], br[1])
                         ];
                     })(),
-                    points: item.type === 'stroke' ? item.entry.points : null
+                    points: item.type === 'stroke' ? deletedAnnotation?.points ?? item.entry.points : null
                 } : null;
 
                 if (item.type === 'stroke' && DrawingCanvas) {
@@ -5133,10 +5139,18 @@
         if (operation.annotation.author_name) {
             annotationData.author_name = operation.annotation.author_name;
         }
+        if (operation.annotation.check_id) {
+            annotationData.check_id = operation.annotation.check_id;
+        }
+        if (operation.annotation.is_verdict) {
+            annotationData.is_verdict = true;
+        }
+        if (operation.annotation.restored) {
+            annotationData.restored = operation.annotation.restored;
+        }
         if (isQuadHighlight) {
             annotationData.quads = apiQuads;
             annotationData.anchor_text = operation.annotation.anchor_text;
-            annotationData.check_id = operation.annotation.check_id;
             annotationData.task_id = operation.annotation.task_id;
             annotationData.stable_id = operation.annotation.stable_id;
         }
@@ -5456,8 +5470,14 @@
             content: snap.content || '',
             type: snap.type || 'textbox',
             color: snap.color || 'amber',
-            source: 'HUMAN',
+            source: snap.source,
         };
+        if (snap.restored) body.restored = snap.restored;
+        if (snap.type === 'drawing') {
+            body.drawing_style = snap.drawing_style;
+            body.stroke_width = snap.stroke_width;
+            body.stroke_opacity = snap.stroke_opacity;
+        }
         if (snap.author_name) body.author_name = snap.author_name;
         if (snap.stroke_color_rgb) body.stroke_color_rgb = snap.stroke_color_rgb;
         if (snap.rect) body.rect = snap.rect;
@@ -10524,6 +10544,8 @@
                     resolveAnnotationIdentifierValue: resolveAnnotationIdentifierValue,
                     deriveAnnotationPriority: deriveAnnotationPriority,
                     resolveAnnotationSource: resolveAnnotationSource,
+                    recordedAnnotationSource: recordedAnnotationSource,
+                    deletedAnnotationRecord: _helpers.deletedAnnotationRecord,
                     isPlaceholderAnnotation: isPlaceholderAnnotation,
                     isMarkupType: function (type) {
                         var CrudRef = window.PdfPreviewModalCrud;
@@ -10670,6 +10692,8 @@
                     loadAnnotations: function () { return loadAnnotations(currentSubmissionId, currentAssignmentId); },
                     deriveAnnotationPriority: deriveAnnotationPriority,
                     resolveAnnotationSource: resolveAnnotationSource,
+                    recordedAnnotationSource: recordedAnnotationSource,
+                    deletedAnnotationRecord: _helpers.deletedAnnotationRecord,
                     isPlaceholderAnnotation: isPlaceholderAnnotation,
                     extractAnnotationStableName: extractAnnotationStableName,
                     enhanceAnnotationEntry: enhanceAnnotationEntry,
