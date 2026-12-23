@@ -481,7 +481,7 @@ describe('overlay-renderer', () => {
     const click = type => overlay.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 150, clientY: 240 }));
     click('click');
     expect(createTemporaryAnnotation).toHaveBeenCalledExactlyOnceWith(
-      [139, 549, 161, 571], 0, { apiRect: [139, 229, 161, 251] });
+      [139, 549, 161, 571], 0, { apiRect: [142, 232, 158, 248] });
     drawing.getActiveTool.mockReturnValue('select');
     click('click');
     expect(createTemporaryAnnotation).toHaveBeenCalledTimes(1);
@@ -506,12 +506,12 @@ describe('overlay-renderer', () => {
   // its stored rectangle, so on a turned page that corner must be the one the
   // reader sees at the upper left of the icon.
   it.each([
-    [0, [100, 200], [89, 189, 111, 211]],
-    [90, [100, 200], [89, 167, 111, 189]],
-    [180, [100, 200], [111, 167, 133, 189]],
-    [270, [100, 200], [111, 189, 133, 211]],
-    [90, [5, 5], [0, 0, 22, 22]],
-    [180, [595, 5], [578, 0, 600, 22]],
+    [0, [100, 200], [92, 192, 108, 208]],
+    [90, [100, 200], [92, 176, 108, 192]],
+    [180, [100, 200], [108, 176, 124, 192]],
+    [270, [100, 200], [108, 192, 124, 208]],
+    [90, [5, 5], [0, 0, 16, 16]],
+    [180, [595, 5], [584, 0, 600, 16]],
   ])('sends the stored rectangle of a new Comment on a page turned %i degrees', async (rotation, point, apiRect) => {
     const mod = await loadOverlayRendererModule();
     window.__pdfGradedViewer.getViewportForPage = vi.fn().mockReturnValue({
@@ -529,6 +529,27 @@ describe('overlay-renderer', () => {
     expect(data.apiRect).toEqual(apiRect);
     // The marker on screen stays under the pointer.
     expect(data.rect).toEqual([point[0] - 11, 800 - point[1] - 11, point[0] + 11, 800 - point[1] + 11]);
+  });
+
+  // The PDF decides the size of the icon, so neither zoom nor screen may move it.
+  it.each([
+    [0.4, 600, [92, 192, 108, 208]],
+    [2, 600, [92, 192, 108, 208]],
+    [0.4, 1440, [84, 184, 116, 216]],
+  ])('stores a new Comment around the pointer at zoom %f on a page %i wide', async (scale, page, apiRect) => {
+    const mod = await loadOverlayRendererModule();
+    window.__pdfGradedViewer.getViewportForPage = vi.fn().mockReturnValue({
+      width: page * scale, height: 800 * scale, scale, viewBox: [0, 0, page, 800],
+      convertToViewportRectangle: rect => rect,
+      convertToPdfPoint: () => [100, 200],
+    });
+    const renderer = mod.createOverlayRenderer({ helpers: {} });
+    const created = vi.fn();
+    renderer.onOverlayDblClicked(created);
+    renderer.renderPage(1, true);
+    document.querySelector('.pdf-annotation-overlay')
+      .dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 150, clientY: 240 }));
+    expect(created.mock.calls[0][0].apiRect).toEqual(apiRect);
   });
 
   it('creates exactly one Comment for the browser click/click/dblclick sequence', async () => {
