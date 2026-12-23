@@ -64,3 +64,39 @@ def test_items_are_drawn_where_the_reader_expects_them(
         assert (min(xs), min(ys), max(xs), max(ys)) == pytest.approx(
             (0.1 * width, 0.2 * height, 0.6 * width, 0.25 * height), abs=0.05
         )
+
+
+@pytest.mark.parametrize("edit", [False, True])
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+def test_a_highlight_is_one_band_along_the_line_as_shown(
+    tmp_path: Path, rotation: int, edit: bool
+) -> None:
+    """MuPDF rounds the ends of a quad, so its corners must follow the reading direction."""
+    source, target = tmp_path / "in.pdf", tmp_path / "out.pdf"
+    with fitz.open() as doc:
+        doc.new_page(width=600, height=800).set_rotation(rotation)
+        doc.save(source)
+        page = doc[0]
+        width, height, matrix = page.rect.width, page.rect.height, page.derotation_matrix
+    item = {
+        "page": 1,
+        "comment": "phrase",
+        "verdict": "FAIL",
+        "highlight_quads": [[0.1, 0.2, 0.6, 0.22]],
+    }
+    (annotation,) = feedback_items_to_annotations([item], [(width, height)], grader_name="AI")
+    to_pdf_space(annotation, width, height, rotation, matrix)
+    with PDFAnnotator(source) as annotator:
+        assert annotator.add_annotations([annotation]) == 1
+        if edit:
+            (shown,) = annotator.get_annotations_on_page(0)
+            assert annotator.update_annotation(str(shown["xref"]), new_quads=shown["quads"])
+        annotator.save(target)
+    with fitz.open(target) as doc:
+        page = doc[0]
+        (note,) = page.annots()
+        corners = [fitz.Point(v) * page.rotation_matrix for v in note.vertices]
+        assert len(corners) == 4
+        left, top, right, bottom = 0.1 * width, 0.2 * height, 0.6 * width, 0.22 * height
+        expected = [(left, top), (right, top), (left, bottom), (right, bottom)]
+        assert [tuple(c) for c in corners] == [pytest.approx(e, abs=0.05) for e in expected]

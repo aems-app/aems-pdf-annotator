@@ -23,7 +23,7 @@ except ImportError:
         "PyMuPDF is required for PDF annotation. " "Install with: pip install pymupdf"
     )
 
-from aems_pdf_annotator.annotation_geometry import annotation_rect
+from aems_pdf_annotator.annotation_geometry import annotation_rect, reading_quad
 from aems_pdf_annotator.geometry import native_point_to_pdf, pdf_point_to_native
 
 from aems_pdf_annotator.models import (
@@ -1162,11 +1162,11 @@ class PDFAnnotator:
                 # rect when no per-line geometry was supplied.
                 highlight_quads = getattr(annotation, "quads", None)
                 if highlight_quads:
-                    quad_rects = [fitz.Rect(q.to_rect()) for q in highlight_quads]
-                    annot = page.add_highlight_annot(quad_rects)  # type: ignore[attr-defined]
+                    quads = [reading_quad(page, fitz.Rect(q.to_rect())) for q in highlight_quads]
+                    annot = page.add_highlight_annot(quads)  # type: ignore[attr-defined]
                 else:
                     annot = page.add_highlight_annot(  # type: ignore[attr-defined]
-                        fitz.Rect(annotation.bbox.to_rect())
+                        reading_quad(page, fitz.Rect(annotation.bbox.to_rect()))
                     )
                 annot.set_colors(stroke=rgb)
 
@@ -1569,7 +1569,9 @@ class PDFAnnotator:
             stroke_rgb = old_colors.get("stroke") or (1.0, 0.647, 0.0)
 
         try:
-            new_annot = page.add_highlight_annot(quad_rects)  # type: ignore[attr-defined]
+            new_annot = page.add_highlight_annot(  # type: ignore[attr-defined]
+                [reading_quad(page, rect) for rect in quad_rects]
+            )
             new_annot.set_colors(stroke=stroke_rgb)
 
             effective_source = new_source or metadata.get("source")
@@ -2542,7 +2544,9 @@ class PDFAnnotator:
             # Create new annotation on target page
             new_annot = None
             if annot_type_name == "highlight":
-                new_annot = target_page.add_highlight_annot(rect)  # type: ignore[attr-defined]
+                new_annot = target_page.add_highlight_annot(  # type: ignore[attr-defined]
+                    reading_quad(target_page, fitz.Rect(rect))
+                )
             elif annot_type_name == "squiggly":
                 new_annot = target_page.add_squiggly_annot(rect)  # type: ignore[attr-defined]
             elif annot_type_name == "strikeout":
