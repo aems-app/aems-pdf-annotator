@@ -16191,12 +16191,19 @@
                     topLeftPoint[0] + pdfIconWidth / 2,
                     topLeftPoint[1] + pdfIconHeight / 2
                 ];
-                var apiRect = [
-                    pdfPoint[0] - pdfIconWidth / 2,
-                    pdfPoint[1] - pdfIconHeight / 2,
-                    pdfPoint[0] + pdfIconWidth / 2,
-                    pdfPoint[1] + pdfIconHeight / 2
-                ];
+                // The PDF draws a note upright from the top left of its stored
+                // rectangle. On a turned page that corner is another one than the
+                // reader's, so store the rectangle one icon further along.
+                var turn = (((viewport.rotation || 0) % 360) + 360) % 360;
+                var apiX = pdfPoint[0] - pdfIconWidth / 2;
+                var apiY = pdfPoint[1] - pdfIconHeight / 2;
+                if (turn) {
+                    if (turn !== 90) apiX += pdfIconWidth;
+                    if (turn !== 270) apiY -= pdfIconHeight;
+                    apiX = Math.max(viewBox[0], Math.min(apiX, viewBox[2] - pdfIconWidth));
+                    apiY = Math.max(viewBox[1], Math.min(apiY, viewBox[3] - pdfIconHeight));
+                }
+                var apiRect = [apiX, apiY, apiX + pdfIconWidth, apiY + pdfIconHeight];
 
                 _emit('onOverlayDblClicked', { rect: displayRect, apiRect: apiRect, pageIdx: pageIdx });
             }
