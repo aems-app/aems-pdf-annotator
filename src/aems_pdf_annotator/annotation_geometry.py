@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import math
 from typing import Any, List, Sequence
 
 from ._fitz import fitz
 from .models import AnnotationType, BBox, PDFAnnotation
 
 _NOTE_ROOM = 18.0
-_HIGHLIGHT_STRIP = 12.0
 
 
 def bounds_of(quads: Sequence[BBox]) -> BBox:
@@ -43,25 +41,31 @@ def to_pdf_space(
         point = corner * matrix
         annotation.bbox = BBox(x0=point.x, y0=point.y, x1=point.x + 1, y1=point.y + 1)
         return
-    # MuPDF rounds the ends by up to 1/4 of the unrotated quad height. A long
-    # line as shown can be hundreds of points tall in PDF space, so tile it
-    # into contiguous strips under one annotation.
     bounds = fitz.Rect(0, 0, width, height) * matrix
-    strips: List[BBox] = []
+    placed: List[BBox] = []
     for quad in annotation.quads or [annotation.bbox]:
         rect = fitz.Rect(quad.to_rect()) * matrix
-        rect.x0 = max(3, min(rect.x0, bounds.width - 4))
-        rect.x1 = min(bounds.width - 3, max(rect.x1, rect.x0 + 1))
-        rect.y0 = max(1, min(rect.y0, bounds.height - 2))
-        rect.y1 = min(bounds.height - 1, max(rect.y1, rect.y0 + 1))
-        count = math.ceil(rect.height / _HIGHLIGHT_STRIP)
-        step = rect.height / count
-        strips.extend(
-            BBox(x0=rect.x0, y0=rect.y0 + i * step, x1=rect.x1, y1=rect.y0 + (i + 1) * step)
-            for i in range(count)
+        x0 = max(3, min(rect.x0, bounds.width - 4))
+        y0 = max(1, min(rect.y0, bounds.height - 2))
+        placed.append(
+            BBox(
+                x0=x0,
+                y0=y0,
+                x1=min(bounds.width - 3, max(rect.x1, x0 + 1)),
+                y1=min(bounds.height - 1, max(rect.y1, y0 + 1)),
+            )
         )
-    annotation.quads = strips
-    annotation.bbox = bounds_of(strips)
+    annotation.quads = placed
+    annotation.bbox = bounds_of(placed)
+
+
+def reading_quad(page: Any, rect: Any) -> Any:
+    """Return ``rect`` with its corners in the order the reader sees them.
+
+    MuPDF rounds the ends of a highlight along the first edge of its quad. On a
+    turned page the first edge of an unrotated rectangle is not the text line.
+    """
+    return (rect * page.rotation_matrix).quad * page.derotation_matrix
 
 
 def annotation_rect(page: Any, annotation: Any, *, drawn: bool = True) -> Any:
