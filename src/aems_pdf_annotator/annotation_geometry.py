@@ -36,7 +36,7 @@ def to_pdf_space(
         # NoRotate notes pivot at the stored top left. Leave room on both
         # sides for the stored rectangle and the upright drawn icon.
         box = annotation.bbox
-        corner: Any = fitz.Point(
+        corner: Any = fitz.Point(  # type: ignore[operator]
             min(max(box.x0, _NOTE_ROOM), width - _NOTE_ROOM),
             min(max(box.y0, _NOTE_ROOM), height - _NOTE_ROOM),
         )
