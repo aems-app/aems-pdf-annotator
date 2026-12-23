@@ -15534,6 +15534,9 @@
         // Read rendering constants from the shared module (avoid magic numbers)
         var RenderingModule = window.PdfPreviewModalRendering || {};
         var TEXT_ICON_SIZE = RenderingModule.TEXT_ICON_SIZE || 22;
+        // The size core.py draws a note in: NOTE_ICON_SIZE points, larger on a page wider than the reference.
+        var NOTE_ICON_SIZE = 16;
+        var NOTE_ICON_REFERENCE_WIDTH = 720;
         var MIN_MARKER_SIZE = RenderingModule.MIN_MARKER_SIZE || 16;
         var convertTopLeftRectToViewport = RenderingModule.convertTopLeftRectToViewport || function (rect) { return rect; };
 
@@ -16191,19 +16194,21 @@
                     topLeftPoint[0] + pdfIconWidth / 2,
                     topLeftPoint[1] + pdfIconHeight / 2
                 ];
-                // The PDF draws a note upright from the top left of its stored
-                // rectangle. On a turned page that corner is another one than the
-                // reader's, so store the rectangle one icon further along.
+                // The PDF draws a note upright, in its own size, from the top left of
+                // its stored rectangle (_scale_note_icons in core.py). On a turned page
+                // that corner is another one than the reader's, so store the rectangle
+                // one icon further along.
                 var turn = (((viewport.rotation || 0) % 360) + 360) % 360;
-                var apiX = pdfPoint[0] - pdfIconWidth / 2;
-                var apiY = pdfPoint[1] - pdfIconHeight / 2;
+                var side = NOTE_ICON_SIZE * (turn ? 1 : Math.max(1, viewport.width / viewport.scale / NOTE_ICON_REFERENCE_WIDTH));
+                var apiX = pdfPoint[0] - side / 2;
+                var apiY = pdfPoint[1] - side / 2;
                 if (turn) {
-                    if (turn !== 90) apiX += pdfIconWidth;
-                    if (turn !== 270) apiY -= pdfIconHeight;
-                    apiX = Math.max(viewBox[0], Math.min(apiX, viewBox[2] - pdfIconWidth));
-                    apiY = Math.max(viewBox[1], Math.min(apiY, viewBox[3] - pdfIconHeight));
+                    if (turn !== 90) apiX += side;
+                    if (turn !== 270) apiY -= side;
+                    apiX = Math.max(viewBox[0], Math.min(apiX, viewBox[2] - side));
+                    apiY = Math.max(viewBox[1], Math.min(apiY, viewBox[3] - side));
                 }
-                var apiRect = [apiX, apiY, apiX + pdfIconWidth, apiY + pdfIconHeight];
+                var apiRect = [apiX, apiY, apiX + side, apiY + side];
 
                 _emit('onOverlayDblClicked', { rect: displayRect, apiRect: apiRect, pageIdx: pageIdx });
             }
