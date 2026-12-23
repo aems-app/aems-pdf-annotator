@@ -244,7 +244,7 @@ window.PdfPreviewModalOverlayRenderer = window.PdfPreviewModalOverlayRenderer ||
                     return;
                 }
 
-                var rect = ann.rect;
+                var rect = ann.display_rect ?? ann.rect;
                 if (!Array.isArray(rect) || rect.length !== 4) return;
 
                 var viewportRect = convertTopLeftRectToViewport(rect, viewport);

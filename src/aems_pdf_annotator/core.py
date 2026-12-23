@@ -23,6 +23,7 @@ except ImportError:
         "PyMuPDF is required for PDF annotation. " "Install with: pip install pymupdf"
     )
 
+from aems_pdf_annotator.annotation_geometry import annotation_rect
 from aems_pdf_annotator.geometry import native_point_to_pdf, pdf_point_to_native
 
 from aems_pdf_annotator.models import (
@@ -2920,14 +2921,15 @@ class PDFAnnotator:
                 else:
                     combined_id = None
 
-                rect = None
-                if annot.rect:
-                    rect = list(annot.rect)
+                edit_rect = annotation_rect(page, annot, drawn=False)
+                rect = list(edit_rect) if edit_rect else None
                 # Determine annotation type, with special handling for ink/freetext
                 annot_type_str: str = (
                     annot.type[1] if hasattr(annot, "type") else "Unknown"
                 )
                 extra_fields: dict[str, Any] = {}
+                if annot_type_str == "Text" and page.rotation:  # type: ignore[attr-defined]
+                    extra_fields["display_rect"] = list(annotation_rect(page, annot))
 
                 if hasattr(annot, "type") and annot.type[0] == fitz.PDF_ANNOT_INK:  # type: ignore[attr-defined]
                     annot_type_str = "drawing"

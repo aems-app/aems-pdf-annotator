@@ -291,7 +291,10 @@ describe('overlay-renderer', () => {
     expect(label.style.maxWidth).toBe('180px');
   });
 
-  it('uses top-left annotation rectangles without vertically flipping marker placement', async () => {
+  it.each([
+    ['its rectangle', { rect: [30, 120, 70, 160] }],
+    ['where the icon is drawn on a turned page', { rect: [1, 2, 3, 4], display_rect: [30, 120, 70, 160] }],
+  ])('uses top-left annotation rectangles without vertically flipping marker placement: %s', async (_name, place) => {
     window.__pdfGradedViewer.getViewportForPage = vi.fn().mockReturnValue({
       width: 600,
       height: 800,
@@ -310,7 +313,7 @@ describe('overlay-renderer', () => {
             stable_id: 'stable-top-left',
             xref: 42,
             type: 'Text',
-            rect: [30, 120, 70, 160],
+            ...place,
             content: 'Top-left rect',
             color: 'green',
             source: 'AI',
