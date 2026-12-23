@@ -502,6 +502,35 @@ describe('overlay-renderer', () => {
     expect(createTemporaryAnnotation).toHaveBeenCalledTimes(3);
   });
 
+  // A note never turns with its page: it is drawn upright from the top left of
+  // its stored rectangle, so on a turned page that corner must be the one the
+  // reader sees at the upper left of the icon.
+  it.each([
+    [0, [100, 200], [89, 189, 111, 211]],
+    [90, [100, 200], [89, 167, 111, 189]],
+    [180, [100, 200], [111, 167, 133, 189]],
+    [270, [100, 200], [111, 189, 133, 211]],
+    [90, [5, 5], [0, 0, 22, 22]],
+    [180, [595, 5], [578, 0, 600, 22]],
+  ])('sends the stored rectangle of a new Comment on a page turned %i degrees', async (rotation, point, apiRect) => {
+    const mod = await loadOverlayRendererModule();
+    window.__pdfGradedViewer.getViewportForPage = vi.fn().mockReturnValue({
+      width: 600, height: 800, scale: 1, rotation, viewBox: [0, 0, 600, 800],
+      convertToViewportRectangle: rect => rect,
+      convertToPdfPoint: () => point,
+    });
+    const renderer = mod.createOverlayRenderer({ helpers: {} });
+    const created = vi.fn();
+    renderer.onOverlayDblClicked(created);
+    renderer.renderPage(1, true);
+    document.querySelector('.pdf-annotation-overlay')
+      .dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 150, clientY: 240 }));
+    const [data] = created.mock.calls[0];
+    expect(data.apiRect).toEqual(apiRect);
+    // The marker on screen stays under the pointer.
+    expect(data.rect).toEqual([point[0] - 11, 800 - point[1] - 11, point[0] + 11, 800 - point[1] + 11]);
+  });
+
   it('creates exactly one Comment for the browser click/click/dblclick sequence', async () => {
     const mod = await loadOverlayRendererModule();
     const renderer = mod.createOverlayRenderer({
