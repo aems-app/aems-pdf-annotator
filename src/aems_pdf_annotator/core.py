@@ -505,8 +505,10 @@ NOTE_ICON_REFERENCE_WIDTH = 720.0
 def _scale_note_icons(doc: Any) -> None:
     """Store every text note's /Rect in proportion to its page, anchored at its top-left.
 
-    PyMuPDF keeps a note's reported rect at its native icon size and rewrites /Rect on
-    update, so this runs just before saving. The appearance stream is unchanged: viewers
+    PyMuPDF rewrites /Rect on update, so this runs just before saving. The size depends on
+    the page alone: PyMuPDF 1 reports a note at 16 pt whatever the file holds, PyMuPDF 2 at
+    its stored size, so scaling the reported size enlarged every icon again at each save.
+    The appearance stream is unchanged: viewers
     map its bounding box onto /Rect. The anchor (top-left, what the grading ruler reads)
     does not move unless the enlarged icon would leave the page. Rotated pages are left
     as drawn, as in _keep_note_icon_centre_on_page.
@@ -518,12 +520,11 @@ def _scale_note_icons(doc: Any) -> None:
         scale = float(page_rect.width) / NOTE_ICON_REFERENCE_WIDTH
         if scale <= 1.0:
             continue  # standard pages keep every note exactly as placed
+        size = NOTE_ICON_SIZE * scale
         for annot in page.annots() or []:
             if annot.type[0] != fitz.PDF_ANNOT_TEXT:  # type: ignore[attr-defined]
                 continue
             rect = annot.rect
-            # Scale from the note's own size, so a caller-sized note keeps its proportion.
-            size = max(float(rect.width), NOTE_ICON_SIZE) * scale
             x0 = min(max(float(rect.x0), float(page_rect.x0)), float(page_rect.x1) - size)
             y0 = min(max(float(rect.y0), float(page_rect.y0)), float(page_rect.y1) - size)
             pdf_rect = fitz.Rect(x0, y0, x0 + size, y0 + size) * ~page.transformation_matrix
