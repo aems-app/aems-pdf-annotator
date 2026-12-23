@@ -2928,7 +2928,7 @@ class PDFAnnotator:
                     annot.type[1] if hasattr(annot, "type") else "Unknown"
                 )
                 extra_fields: dict[str, Any] = {}
-                if annot_type_str == "Text" and page.rotation:
+                if annot_type_str == "Text" and page.rotation:  # type: ignore[attr-defined]
                     extra_fields["display_rect"] = list(annotation_rect(page, annot))
 
                 if hasattr(annot, "type") and annot.type[0] == fitz.PDF_ANNOT_INK:  # type: ignore[attr-defined]

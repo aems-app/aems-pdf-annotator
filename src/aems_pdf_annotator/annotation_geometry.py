@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from ._fitz import fitz
 
 
-def annotation_rect(
-    page: fitz.Page, annotation: fitz.Annot, *, drawn: bool = True
-) -> fitz.Rect:
+def annotation_rect(page: Any, annotation: Any, *, drawn: bool = True) -> Any:
     """Return a top-left rectangle in unrotated page coordinates.
 
     On turned pages, PyMuPDF 1 reports the drawn Text icon, while 2 reports
     its stored rectangle. MuPDF exposes both in rotated page coordinates.
     """
-    if page.rotation not in (90, 180, 270) or annotation.type[0] != fitz.PDF_ANNOT_TEXT:
+    if page.rotation not in (90, 180, 270) or annotation.type[0] != fitz.PDF_ANNOT_TEXT:  # type: ignore[attr-defined]
         return annotation.rect
 
     if drawn:
