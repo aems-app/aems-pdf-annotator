@@ -36,10 +36,11 @@ def to_pdf_space(
         # NoRotate notes pivot at the stored top left. Leave room on both
         # sides for the stored rectangle and the upright drawn icon.
         box = annotation.bbox
-        point = fitz.Point(
+        corner: Any = fitz.Point(
             min(max(box.x0, _NOTE_ROOM), width - _NOTE_ROOM),
             min(max(box.y0, _NOTE_ROOM), height - _NOTE_ROOM),
-        ) * matrix
+        )
+        point = corner * matrix
         annotation.bbox = BBox(x0=point.x, y0=point.y, x1=point.x + 1, y1=point.y + 1)
         return
     # MuPDF rounds the ends by up to 1/4 of the unrotated quad height. A long
