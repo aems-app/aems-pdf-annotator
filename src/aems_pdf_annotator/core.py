@@ -536,6 +536,24 @@ def _scale_note_icons(doc: Any) -> None:
             )
 
 
+def _moved_rect(page: Any, annot: Any, requested: Any) -> Any:
+    """``requested``, but a text note keeps its present size at the requested top-left.
+
+    A viewer sends the marker's box on screen, which is larger than the note. PyMuPDF 2
+    stores that box as given, so a drag enlarged the icon. Top-left is meant as seen on
+    the page, also when the page is turned.
+    """
+    annot_type = getattr(annot, "type", None)
+    if not isinstance(annot_type, (tuple, list)) or not annot_type:
+        return requested
+    if annot_type[0] != fitz.PDF_ANNOT_TEXT:  # type: ignore[attr-defined]
+        return requested
+    seen = requested * page.rotation_matrix
+    present = annot.rect * page.rotation_matrix
+    moved = fitz.Rect(seen.x0, seen.y0, seen.x0 + present.width, seen.y0 + present.height)
+    return moved * page.derotation_matrix
+
+
 def _keep_note_icon_centre_on_page(page: Any, annot: Any) -> None:
     """Shift a text note so its icon centre lies inside the page's visual x margins.
 
@@ -2231,8 +2249,7 @@ class PDFAnnotator:
 
             # Update rect if provided
             if new_rect is not None:
-                x0, y0, x1, y1 = new_rect
-                annot.set_rect(fitz.Rect(x0, y0, x1, y1))
+                annot.set_rect(_moved_rect(page, annot, fitz.Rect(*new_rect)))
                 _keep_note_icon_centre_on_page(page, annot)
                 annot.update()
 
