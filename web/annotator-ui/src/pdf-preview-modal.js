@@ -496,8 +496,24 @@
         }
     }
 
+    function annotationMovePdfRect(annotation, viewport, start, end) {
+        const rect = annotation?.rect;
+        if (String(annotation?.type).toLowerCase() === 'text'
+            && [90, 180, 270].includes(viewport.rotation)
+            && Array.isArray(rect) && rect.length === 4) {
+            // A turned note is drawn upright from the stored top-left anchor.
+            // The inverse projection of the displayed top-left is that anchor.
+            return [start[0], start[1] - (rect[3] - rect[1]),
+                start[0] + (rect[2] - rect[0]), start[1]];
+        }
+        return [
+            Math.min(start[0], end[0]), Math.min(start[1], end[1]),
+            Math.max(start[0], end[0]), Math.max(start[1], end[1]),
+        ];
+    }
+
     function getAnnotationOrderRect(entry) {
-        const rect = entry?.ann?.rect || entry?.rect;
+        const rect = entry?.ann?.display_rect || entry?.ann?.rect || entry?.display_rect || entry?.rect;
         if (!Array.isArray(rect) || rect.length !== 4) {
             return null;
         }
@@ -7083,7 +7099,7 @@
         const scaleX = geometry.scaleX;
         const scaleY = geometry.scaleY;
 
-        const rect = ann.rect;
+        const rect = ann.display_rect ?? ann.rect;
         if (!Array.isArray(rect) || rect.length !== 4) return;
 
         const Rendering = window.PdfPreviewModalRendering || {};
@@ -8857,13 +8873,9 @@
             ];
         }
 
-        // Create rect in PDF coordinates [x0, y0, x1, y1]
-        const newRect = [
-            Math.min(pdfPoint0[0], pdfPoint1[0]), // x0
-            Math.min(pdfPoint0[1], pdfPoint1[1]), // y0
-            Math.max(pdfPoint0[0], pdfPoint1[0]), // x1
-            Math.max(pdfPoint0[1], pdfPoint1[1])  // y1
-        ];
+        const newRect = annotationMovePdfRect(
+            originalAnn, viewport, pdfPoint0, pdfPoint1,
+        );
 
         debugLog('[DEBUG] PDF coordinates:', {
             pdfPoint0,
@@ -10973,6 +10985,7 @@
         return createPdfPreviewModal(normalizePackageOptions(options));
     };
     window.PdfPreviewModal.__test = {
+        annotationMovePdfRect,
         saveAndCollapseInlineLabel,
         persistAnchoredOwnershipTransfer,
         updateAnnotationPosition,
