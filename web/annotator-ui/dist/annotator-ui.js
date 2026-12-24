@@ -747,8 +747,8 @@
          * the same comment. An id the server only derived is not sent.
          */
         exports$1.deletedAnnotationRecord = function deletedAnnotationRecord(ann) {
-            const { stable_id, icon, original_source, created_at, modified_at } = ann || {};
-            const record = { icon, original_source, created_at, modified_at };
+            const { stable_id, icon, opacity, original_source, created_at, modified_at } = ann || {};
+            const record = { icon, opacity, original_source, created_at, modified_at };
             if (ann?.has_explicit_stable_id !== false) record.stable_id = stable_id;
             return Object.fromEntries(Object.entries(record).filter(([, value]) => value));
         };
