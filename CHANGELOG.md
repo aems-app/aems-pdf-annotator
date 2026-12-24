@@ -11,6 +11,9 @@ All notable changes to `aems-pdf-annotator` are recorded here. Format follows [K
 
 ### Fixed
 
+- A highlight takes `opacity` when the caller sets it, and keeps it when its comment, colour,
+  lines or page change and when a delete is undone. `get_annotations_on_page()` reports it for
+  a translucent highlight only. Without `opacity` a highlight is solid, as before.
 - Undo of a delete gives back the same comment. The page sends the comment's task link,
   verdict mark and recorded source, and as `restored` its id, icon, first author's source
   and dates. The undo of a deleted pen stroke sends the type `drawing` with the style, width,

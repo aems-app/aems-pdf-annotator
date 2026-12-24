@@ -1047,6 +1047,17 @@ def _flatten_points(obj: Any) -> Iterator[Tuple[float, float]]:
 
 
 
+def _is_translucent(opacity: Optional[float]) -> bool:
+    """PyMuPDF reports -1 for an annotation without an opacity."""
+    return opacity is not None and 0 <= opacity < 1
+
+
+def _set_translucent(annot: Any, opacity: Optional[float]) -> None:
+    """Give ``annot`` this opacity; a solid one is left untouched."""
+    if _is_translucent(opacity):
+        annot.set_opacity(opacity)
+
+
 def _extract_markup_quads(annot: Any) -> List[List[float]]:
     """Extract per-line quad rects from a text-markup annotation.
 
@@ -1169,6 +1180,9 @@ class PDFAnnotator:
                         reading_quad(page, fitz.Rect(annotation.bbox.to_rect()))
                     )
                 annot.set_colors(stroke=rgb)
+                # Only when asked: the model's default is meant for note icons.
+                if "opacity" in annotation.model_fields_set:
+                    _set_translucent(annot, annotation.opacity)
 
             elif annotation.kind == AnnotationType.SQUIGGLY:
                 rect = fitz.Rect(annotation.bbox.to_rect())
@@ -1573,6 +1587,7 @@ class PDFAnnotator:
                 [reading_quad(page, rect) for rect in quad_rects]
             )
             new_annot.set_colors(stroke=stroke_rgb)
+            _set_translucent(new_annot, annot.opacity)
 
             effective_source = new_source or metadata.get("source")
             original_source_to_store = _original_source_after_edit(
@@ -2547,6 +2562,7 @@ class PDFAnnotator:
                 new_annot = target_page.add_highlight_annot(  # type: ignore[attr-defined]
                     reading_quad(target_page, fitz.Rect(rect))
                 )
+                _set_translucent(new_annot, annot.opacity)
             elif annot_type_name == "squiggly":
                 new_annot = target_page.add_squiggly_annot(rect)  # type: ignore[attr-defined]
             elif annot_type_name == "strikeout":
@@ -2982,6 +2998,8 @@ class PDFAnnotator:
                     markup_quads = _extract_markup_quads(annot)
                     if markup_quads:
                         extra_fields["quads"] = markup_quads
+                    if _is_translucent(annot.opacity):
+                        extra_fields["opacity"] = round(annot.opacity, 3)
                 if subject_metadata.get("anchor_text"):
                     extra_fields["anchor_text"] = subject_metadata["anchor_text"]
 

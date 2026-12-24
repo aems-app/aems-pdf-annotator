@@ -35,6 +35,8 @@ describe('the record of a deleted comment', () => {
     [{ stable_id: 'c1', has_explicit_stable_id: true, icon: null, original_source: null, created_at: null }, { stable_id: 'c1' }],
     // The reader derived this id; writing it would make it a real one.
     [{ stable_id: 'Text', has_explicit_stable_id: false, icon: 'Comment' }, { icon: 'Comment' }],
+    // A highlight on handwriting is painted light; a typed one lists no opacity.
+    [{ stable_id: 'c1', opacity: 0.35 }, { stable_id: 'c1', opacity: 0.35 }],
     [{}, {}],
     [null, {}],
   ])('%j leaves %j', async (ann, expected) => {
